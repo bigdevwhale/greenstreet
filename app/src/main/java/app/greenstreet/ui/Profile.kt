@@ -100,6 +100,9 @@ fun Profile(c: AppContainer, id: String, go: (Sheet) -> Unit, close: () -> Unit)
             Whereabouts.WORK -> w(ru, "На месте. Зайдите — познакомитесь.", "In now. Drop in to meet them.")
         }, style = T.Body, modifier = Modifier.padding(top = 10.dp))
         Text(w(ru, "Часы: ", "Hours: ") + Schedule.hours(p)(ru), style = T.Small, modifier = Modifier.padding(top = 4.dp))
+        // standing right by them: the way in is here, not only on the map's folded panel (#61)
+        if (c.near(id)) PixelButton(if (st == Whereabouts.OUT) w(ru, "Познакомиться", "Say hello") else w(ru, "Зайти — познакомиться", "Drop in and meet them"),
+            { go(Sheet.Visit(id)) }, Modifier.fillMaxWidth().padding(top = 10.dp), Kind.LAMP)
         WhereRow(c, p, ru, st, close)
         MoveRow(c, p, ru, go)
         return
@@ -124,6 +127,8 @@ fun Profile(c: AppContainer, id: String, go: (Sheet) -> Unit, close: () -> Unit)
                     Text(r.needs.joinToString { "${c.content.name(it.key)(ru).lowercase()} ×${it.qty}" }, style = T.Body)
                 }
             }
+            if (c.near(id)) PixelButton(if (st == Whereabouts.OUT) w(ru, "Поговорить", "Talk") else w(ru, "Зайти", "Drop in"), { go(Sheet.Visit(id)) },
+                Modifier.fillMaxWidth().padding(top = 10.dp), Kind.LAMP)
             WhereRow(c, p, ru, st, close)
             MoveRow(c, p, ru, go)
         }

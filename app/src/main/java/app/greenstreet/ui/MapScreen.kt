@@ -154,6 +154,8 @@ fun MapScreen(open: (Sheet) -> Unit) {
         }
     }
     var pan by remember { mutableStateOf(IntOffset.Zero) }
+    // where the camera is anchored (the player, or home off the map), read fresh inside the long-lived drag handler
+    val anchor = rememberUpdatedState(fx to fy)
     val focus by c.focus.collectAsState()
     LaunchedEffect(focus) {
         val f = focus ?: return@LaunchedEffect
@@ -199,7 +201,11 @@ fun MapScreen(open: (Sheet) -> Unit) {
                     var acc = 1f
                     detectTransformGestures { _, drag, z, _ ->
                         val k = size.width / vw.toFloat()
-                        pan = IntOffset(pan.x - (drag.x / k).roundToInt(), pan.y - (drag.y / k).roundToInt())
+                        // kept within the map: piled up past its edge, the drag had to be undone before the map moved again,
+                        // and the map seemed frozen – most of all off the street's map, with the camera on home (#37)
+                        val (ax, ay) = anchor.value
+                        val bx = ax - vw / 2; val by = ay - vh * 11 / 20
+                        pan = IntOffset(clampCam(bx + pan.x - (drag.x / k).roundToInt(), t.w, vw) - bx, clampCam(by + pan.y - (drag.y / k).roundToInt(), t.h, vh) - by)
                         acc *= z
                         if (acc > 1.35f && zoom > 0) { zoom--; acc = 1f }
                         if (acc < .74f && zoom < ZOOMS.size - 1) { zoom++; acc = 1f }

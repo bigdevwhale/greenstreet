@@ -6,6 +6,17 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [0.15.3] - 2026-11-29
+
+### Fixed
+- A neighbour's card has «Drop in and meet them» (or «Drop in» / «Talk») while you stand by them: the way in was only on the map's folded panel, so the card said «come in» with no button to do it (#61).
+- The map no longer seems frozen after a drag past its edge: the drag stays within the map, off your street's map too (#37).
+
+<!-- tg
+В карточке соседа появилась кнопка «Зайти», когда стоишь рядом – больше не нужно искать её в панели под картой
+Карта больше не «замирает», если увести её за край
+-->
+
 ## [0.15.2] - 2026-11-28
 
 ### Fixed
