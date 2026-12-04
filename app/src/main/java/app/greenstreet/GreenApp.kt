@@ -584,7 +584,8 @@ class AppContainer(context: Context) {
 
     fun refreshWeather() {
         if (skyAt() == null || waking) return
-        val fresh = System.currentTimeMillis() - 3 * 3600_000L
+        // hourly, so a shower that came and went between two looks is still on the day's record (#38)
+        val fresh = System.currentTimeMillis() - 3600_000L
         if (forecastFor(LocalDate.now())?.let { it.at > fresh } == true && pastAt > fresh) return
         scope.launch { fetchWeather() }
     }

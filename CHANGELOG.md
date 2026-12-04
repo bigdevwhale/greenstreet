@@ -6,6 +6,25 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [0.16.0] - 2026-12-04
+
+### Added
+- **Spare seeds into plant food (#64):** three packets of one kind make one plant food, from the seed's card in the bag.
+- **Plant food helps slow crops more (#65):** a quick crop grows a day, a slow one like garlic a tenth of its time.
+- **A long walk brings more finds (#42):** six a day as before, and one more for every kilometre past three, up to fourteen.
+
+### Fixed
+- **A bed no longer vanishes under quick taps (#68):** «Dig up» sits apart and asks once more; a run of taps on «Feed» used to land on it when the bed ripened.
+- **A new perch keeps the hens laying in winter (#67):** in December and January they laid one egg fewer, perch or not.
+- **Rain isn't lost (#38):** the weather is checked every hour, so a shower that came and went still waters the beds.
+
+<!-- tg
+Грядку больше не перекопать случайно: кнопка стоит отдельно и переспрашивает
+С новым насестом куры несут столько же и зимой
+Лишние семена можно пустить в подкормку: три пакетика – одна подкормка; долгим культурам она помогает сильнее
+Чем дольше прогулка, тем больше находок: после 3 км – ещё одна за каждый километр
+-->
+
 ## [0.15.3] - 2026-11-29
 
 ### Fixed

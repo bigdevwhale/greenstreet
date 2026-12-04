@@ -376,7 +376,8 @@ class Game(val c: Content) {
             }
             if (ripe(b)) ripe++
         }
-        val laid = (if (now.month in listOf(12, 1)) 1 else 2) + up(s, "coop")
+        // hens lay one egg fewer in the dark months, unless a new perch keeps them warm (#67)
+        val laid = (if (now.month in listOf(12, 1) && up(s, "coop") == 0) 1 else 2) + up(s, "coop")
         val eggs = max(0, min(6 + 3 * up(s, "coop"), s.eggs + laid) - s.eggs)
         s.eggs += eggs
         s.kmToday = 0.0
@@ -626,13 +627,26 @@ class Game(val c: Content) {
         return ""
     }
 
-    /** Plant food on a bed: a day of growth at once (in the faster garden a day is what three real ones were). */
+    /** Days of growth one plant food gives [v]: a day, or a tenth of the way for a slow crop like garlic (#65). */
+    fun feedDays(v: Variety) = max(1, v.days / 10)
+
+    /** Plant food on a bed: [feedDays] of growth at once. */
     fun feed(s: GameState, bedId: Long): Boolean {
         val b = s.beds.firstOrNull { it.id == bedId } ?: return false
         val v = c.variety[b.variety] ?: return false
         if (stock(s, "feed") <= 0 || ripe(b) || b.grown >= v.days) return false
-        b.grown = minOf(v.days.toDouble(), b.grown + 1); b.tended += 1
+        val k = feedDays(v)
+        b.grown = minOf(v.days.toDouble(), b.grown + k); b.tended = minOf(v.tends, b.tended + k)
         s.tools["stock.feed"] = stock(s, "feed") - 1
+        return true
+    }
+
+    /** Spare seeds into plant food (#64): [SEEDS_PER_FEED] packets of [key] make one. */
+    fun compost(s: GameState, key: String): Boolean {
+        if ((s.seeds[key] ?: 0) < SEEDS_PER_FEED) return false
+        s.add(s.seeds, key, -SEEDS_PER_FEED)
+        s.tools["stock.feed"] = stock(s, "feed") + 1
+        s.count("composted")
         return true
     }
 
@@ -671,13 +685,13 @@ class Game(val c: Content) {
 
     /**
      * [m] metres walked at a spot of kind [where]. Every few hundred metres something turns up: something to forage,
-     * a packet of seeds, a groat, a neighbour's lost thing, or just a moment worth seeing. At most six a day.
+     * a packet of seeds, a groat, a neighbour's lost thing, or just a moment worth seeing. Six a day, and more on a long day ([findCap]).
      */
     fun walked(s: GameState, now: Now, m: Double, where: Set<String>, rnd: java.util.Random = java.util.Random()): Find? {
         val acc = (s.counts["walk_m"] ?: 0) + m.toInt()
         var next = s.counts["find_next"] ?: 0
         if (next == 0) { next = nextFind(s, rnd); s.counts["find_next"] = next }
-        if (acc < next || (s.counts["finds_today"] ?: 0) >= 6) { s.counts["walk_m"] = min(acc, next); return null }
+        if (acc < next || (s.counts["finds_today"] ?: 0) >= findCap(s)) { s.counts["walk_m"] = min(acc, next); return null }
         s.counts["walk_m"] = 0; s.counts["find_next"] = nextFind(s, rnd)
         val f = roll(s, now, where, rnd)
         s.count("finds_today"); s.count("find")
@@ -696,6 +710,9 @@ class Game(val c: Content) {
             s.board.filter { it.key !in s.boardDone }.mapNotNull { p -> c.board.firstOrNull { it.key == p.key } }.flatMap { it.needs }
         return needs.filter { Sources.have(c, s, it.key) < it.qty }.map { it.key }.toSet()
     }
+
+    /** How many finds today can bring: [FIND_CAP], plus one for every kilometre walked today past [FIND_CAP_KM]. */
+    fun findCap(s: GameState) = (FIND_CAP + max(0.0, s.kmToday - FIND_CAP_KM).toInt()).coerceAtMost(FIND_CAP_MAX)
 
     private fun nextFind(s: GameState, rnd: java.util.Random) = if (up(s, "satchel") > 0) 180 + rnd.nextInt(220) else 280 + rnd.nextInt(320)
 
@@ -841,6 +858,12 @@ class Game(val c: Content) {
         const val GPS_SLACK = 15.0
         /** How many of one kind the fair takes at full price on a Saturday; the rest go for half. */
         const val FAIR_FULL = 6
+        /** Packets of seed that make one plant food. */
+        const val SEEDS_PER_FEED = 3
+        /** Finds a day on a short walk; a long day adds one for every kilometre past [FIND_CAP_KM], up to [FIND_CAP_MAX] (#42). */
+        const val FIND_CAP = 6
+        const val FIND_CAP_KM = 3.0
+        const val FIND_CAP_MAX = 14
         /** What the beekeeper at the market sells. */
         val BEEKEEPER = setOf("honey", "wax")
         val HEART_POINTS = intArrayOf(0, 6, 20, 45, 80, 130, 200, 290, 400, 540, 720)

@@ -175,6 +175,15 @@ private fun Detail(c: AppContainer, k: String, tab: Int, month: Int) {
                             Text(w(ru, "Лучше всего сеять (можно в любой месяц):", "Best sown in (any month will do):"), style = T.Small.copy(color = C.ink), modifier = Modifier.padding(top = 4.dp))
                             Months(v.sow, month)
                             Text(w(ru, "Созреет за %d дн. · где: %s", "Ripens in %d days · where: %s").format(v.days, place(v.place, ru)), style = T.Small, modifier = Modifier.padding(top = 4.dp))
+                            // spare seeds into plant food (#64)
+                            val have = s.seeds[k] ?: 0
+                            val per = app.greenstreet.domain.Game.SEEDS_PER_FEED
+                            if (have >= per) app.greenstreet.ui.components.PixelButton(w(ru, "В подкормку: %d → 1", "Into plant food: %d → 1").format(per), {
+                                c.game.compost(s, k); c.changed()
+                            }, Modifier.padding(top = 6.dp), app.greenstreet.ui.components.Kind.GHOST)
+                            else if (have > 0) Text(w(ru, "Из %d пакетиков Семёныч смешает подкормку.", "Semyonych mixes %d packets into plant food.").format(per), style = T.Small, modifier = Modifier.padding(top = 4.dp))
+                            val feed = c.game.stock(s, "feed")
+                            if (feed > 0) Text(w(ru, "Подкормки в запасе: %d. Подойдите к грядке, и она подрастёт.", "Plant food in store: %d. Walk up to a bed to use it.").format(feed), style = T.Small.copy(color = C.green), modifier = Modifier.padding(top = 4.dp))
                         } else Text(w(ru, "На ярмарке: ", "At the fair: ") + money(c.game.salePrice(c.state!!, c.now(), k), ru) + (if (c.game.demand(c.state!!, c.now()) == c.content.speciesOf(k)) w(ru, " ★ спрос недели", " ★ in demand") else ""), style = T.Small.copy(color = C.green), modifier = Modifier.padding(top = 4.dp))
                     }
                 }

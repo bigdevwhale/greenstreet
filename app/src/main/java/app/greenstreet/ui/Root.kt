@@ -359,11 +359,21 @@ private fun SheetView(sheet: Sheet, go: (Sheet) -> Unit, close: () -> Unit) {
                                         val h = c.game.harvest(s, now, b.id); c.changed()
                                         if (h != null) go(Sheet.Letter("harvest:${h.variety}:${h.n}:${h.seedBack}:${h.first}"))
                                     }, kind = Kind.LAMP, enabled = close2)
-                                    if (!c.game.ripe(b) && c.game.stock(s, "feed") > 0)
+                                    if (!c.game.ripe(b) && b.grown < v.days && c.game.stock(s, "feed") > 0)
                                         PixelButton(w(ru, "Подкормить (%d)", "Feed (%d)").format(c.game.stock(s, "feed")), { c.game.feed(s, b.id); c.changed() }, kind = Kind.PRIMARY, enabled = close2)
                                     if (b.wild && c.game.owns(s, "hoe"))
                                         PixelButton(w(ru, "Прополоть", "Weed"), { c.game.weed(s, b.id); c.changed() }, kind = Kind.PRIMARY, enabled = close2)
-                                    PixelButton(w(ru, "Перекопать", "Dig up"), { c.game.dig(s, b.id); c.changed(); close() }, kind = Kind.GHOST, enabled = close2)
+                                }
+                                // digging up is kept apart and asks twice (#68): a quick run of taps on «Feed» used to land on it once the bed ripened
+                                var sure by remember(b.id) { mutableStateOf(false) }
+                                // the confirming button is kept away from where «Dig up…» was, so a second quick tap only lands on «Keep it»
+                                if (sure) Text(w(ru, "Грядка пропадёт вместе с урожаем. Точно перекопать?", "The bed goes, harvest and all. Dig it up?"), style = T.Small, modifier = Modifier.padding(top = 14.dp))
+                                Row(Modifier.fillMaxWidth().padding(top = if (sure) 6.dp else 14.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                                    if (sure) {
+                                        PixelButton(w(ru, "Перекопать", "Dig up"), { c.game.dig(s, b.id); c.changed(); close() }, kind = Kind.RED, enabled = close2)
+                                        Spacer(Modifier.weight(1f))
+                                        PixelButton(w(ru, "Оставить", "Keep it"), { sure = false }, kind = Kind.GHOST)
+                                    } else PixelButton(w(ru, "Перекопать…", "Dig up…"), { sure = true }, kind = Kind.GHOST, enabled = close2)
                                 }
                                 if (here != null && !close2)
                                     Text(w(ru, "Чтобы собрать или перекопать, подойдите к грядке.", "Walk up to the bed to pick or dig it."), style = T.Small, modifier = Modifier.padding(top = 6.dp))

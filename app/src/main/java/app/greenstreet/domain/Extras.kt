@@ -16,7 +16,7 @@ object Upgrades {
         Upgrade("cart", listOf(120, 480), Tx("Тачка и лопата", "A barrow and a spade"))
             { l -> Tx("ещё ${2 * l} места под грядки у дорог", "${2 * l} more bed places by the roads") },
         Upgrade("coop", listOf(90, 360), Tx("Новый насест", "A new perch"))
-            { l -> Tx("куры несут на $l ${if (l == 1) "яйцо" else "яйца"} в день больше", "hens lay $l more egg${if (l == 1) "" else "s"} a day") },
+            { l -> Tx("куры несут на $l ${if (l == 1) "яйцо" else "яйца"} в день больше и не сбавляют зимой", "hens lay $l more egg${if (l == 1) "" else "s"} a day, winter too") },
         Upgrade("mulch", listOf(100, 330), Tx("Мульча из листьев", "Leaf mulch"))
             { l -> Tx("грядки дичают через ${3 + 2 * l} дней без присмотра, а не через 3", "beds go wild after ${3 + 2 * l} days alone, not 3") },
         Upgrade("satchel", listOf(160), Tx("Корзинка грибника", "A forager's basket"))
@@ -102,7 +102,7 @@ object Wares {
         Ware("tyre", true, 35, true, Tx("Клумба из шины", "A tyre flowerbed"), Tx("Покрашенная, как положено во дворе, с бархатцами.", "Painted, as every yard's should be, with marigolds.")),
         Ware("gnome", true, 50, true, Tx("Садовый гном", "A garden gnome"), Tx("Красный колпак. Пряник его сначала боится.", "A red cap. Pryanik is wary of him at first.")),
         Ware("barrel", true, 60, true, Tx("Бочка для дождевой воды", "A rain barrel"), Tx("У курятника, под водостоком.", "By the hen house, under the drainpipe.")),
-        Ware("feed", false, 12, false, Tx("Подкормка", "Plant food"), Tx("Грядка сразу подрастает на день. Нужно подойти к ней.", "A bed grows a day at once. Walk up to it first.")),
+        Ware("feed", false, 12, false, Tx("Подкормка", "Plant food"), Tx("Грядка сразу подрастает: скороспелая на день, долгая – на десятую часть срока. Нужно подойти к ней. Ещё её можно сделать из лишних семян.", "A bed grows at once: a quick crop by a day, a slow one by a tenth of its time. Walk up to it first. Spare seeds make it too.")),
         Ware("hoe", false, 60, true, Tx("Мотыга", "A hoe"), Tx("Одичавшую грядку можно прополоть, и она снова как новая.", "Weed a bed gone wild and it's good as new.")),
         Ware("surprise", false, 8, false, Tx("Пакетик-сюрприз", "A mystery packet"), Tx("Семена без подписи. Что вырастет — узнаете, когда откроете.", "Unlabelled seeds. You'll know what when you open it.")),
     )
