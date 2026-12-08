@@ -393,9 +393,10 @@ class AppContainer(context: Context) {
     fun geoOf(s: Spot): Geo? { val d = district ?: return null; return Geo(d.lat(s.y), d.lon(s.x)) }
 
     /** The ponds the player dug (#47, #48): where the map has too little water, a dam where they stood. */
-    fun ponds(): List<Geo> = state?.flags?.filter { it.startsWith("pond:") }?.mapNotNull { f ->
+    fun ponds(): List<Geo> = state?.flags?.mapNotNull(::pondAt).orEmpty()
+
+    private fun pondAt(f: String): Geo? = if (!f.startsWith("pond:")) null else
         f.removePrefix("pond:").split(',').takeIf { it.size == 2 }?.let { (a, b) -> a.toDoubleOrNull()?.let { la -> b.toDoubleOrNull()?.let { lo -> Geo(la, lo) } } }
-    }.orEmpty()
 
     /** By one of the player's ponds, within 25 m. */
     fun byOwnPond(at: Geo? = here.value): Boolean = at != null && ponds().any { it.metres(at) <= 25 }
@@ -416,6 +417,14 @@ class AppContainer(context: Context) {
         if (pondBlock(at) != null) return false
         val s = state ?: return false
         s.flags += "pond:%.6f,%.6f".format(java.util.Locale.ROOT, at.lat, at.lon)
+        changed(); return true
+    }
+
+    /** Fills in the player's pond nearest to [at], within 25 m (#63): one dug in the wrong place frees its 300 m for another. */
+    fun fillPond(at: Geo): Boolean {
+        val s = state ?: return false
+        val f = s.flags.mapNotNull { f -> pondAt(f)?.let { f to it.metres(at) } }.filter { it.second <= 25 }.minByOrNull { it.second }?.first ?: return false
+        s.flags -= f
         changed(); return true
     }
 
@@ -446,8 +455,8 @@ class AppContainer(context: Context) {
         return g.metres(at) <= 40
     }
 
-    /** Home within 40 m, a little more while the GPS wanders indoors (#46). */
-    fun atHome(at: Geo? = here.value): Boolean { val h = state?.home ?: return false; return at != null && h.metres(at) <= 40 + hereAcc.value.coerceIn(0f, 40f) }
+    /** Home within 40 m, more while the GPS wanders indoors (#46, #69): walls put a fix 60–100 m off. */
+    fun atHome(at: Geo? = here.value): Boolean { val h = state?.home ?: return false; return at != null && h.metres(at) <= 40 + hereAcc.value.coerceIn(0f, 80f) }
 
     /**
      * Home moved to where the player stands (#45, #46): a step within the district keeps the map and everyone in

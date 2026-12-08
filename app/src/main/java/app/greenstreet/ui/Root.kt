@@ -353,11 +353,14 @@ private fun SheetView(sheet: Sheet, go: (Sheet) -> Unit, close: () -> Unit) {
                                 Text(v.about(ru), style = T.Small, modifier = Modifier.padding(top = 4.dp))
                                 app.greenstreet.ui.BedDetails(c, b, now, ru)
                                 val here = c.here.collectAsState().value
-                                val close2 = here != null && Geo(b.lat, b.lon).metres(here) <= c.game.reach(s)
+                                c.hereAcc.collectAsState().value
+                                // pots on the sill and the balcony are at home wherever home was moved to after sowing (#72)
+                                val close2 = if (v.place == Place.SILL || v.place == Place.BALCONY) c.atHome(here)
+                                    else here != null && Geo(b.lat, b.lon).metres(here) <= c.game.reach(s)
                                 FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     if (c.game.ripe(b)) PixelButton(w(ru, "Собрать", "Pick"), {
                                         val h = c.game.harvest(s, now, b.id); c.changed()
-                                        if (h != null) go(Sheet.Letter("harvest:${h.variety}:${h.n}:${h.seedBack}:${h.first}"))
+                                        if (h != null) go(Sheet.Letter("harvest:${h.variety}:${h.n}:${h.seedBack}:${h.first}:${b.id}"))
                                     }, kind = Kind.LAMP, enabled = close2)
                                     if (!c.game.ripe(b) && b.grown < v.days && c.game.stock(s, "feed") > 0)
                                         PixelButton(w(ru, "Подкормить (%d)", "Feed (%d)").format(c.game.stock(s, "feed")), { c.game.feed(s, b.id); c.changed() }, kind = Kind.PRIMARY, enabled = close2)
@@ -376,7 +379,8 @@ private fun SheetView(sheet: Sheet, go: (Sheet) -> Unit, close: () -> Unit) {
                                     } else PixelButton(w(ru, "Перекопать…", "Dig up…"), { sure = true }, kind = Kind.GHOST, enabled = close2)
                                 }
                                 if (here != null && !close2)
-                                    Text(w(ru, "Чтобы собрать или перекопать, подойдите к грядке.", "Walk up to the bed to pick or dig it."), style = T.Small, modifier = Modifier.padding(top = 6.dp))
+                                    Text(if (v.place == Place.SILL || v.place == Place.BALCONY) w(ru, "Собрать или перекопать можно, когда вы дома.", "You can pick or dig it when you're home.")
+                                        else w(ru, "Чтобы собрать или перекопать, подойдите к грядке.", "Walk up to the bed to pick or dig it."), style = T.Small, modifier = Modifier.padding(top = 6.dp))
                             }
                         }
                         is Sheet.Place -> Profile(c, sheet.id, go, close)
@@ -384,7 +388,7 @@ private fun SheetView(sheet: Sheet, go: (Sheet) -> Unit, close: () -> Unit) {
                         is Sheet.Fish -> Fishing(c, sheet.big)
                         is Sheet.Market -> Market(c)
                         is Sheet.Board -> Board(c)
-                        is Sheet.Letter -> LetterView(c, sheet.key)
+                        is Sheet.Letter -> LetterView(c, sheet.key, close)
                         else -> {}
                     }
                 }
@@ -553,10 +557,17 @@ private fun Fishing(c: AppContainer, big: Boolean) {
     var state by remember { mutableStateOf("idle") }
     var msg by remember { mutableStateOf(w(ru, "Закидывайте.", "Cast away.")) }
     var biteAt by remember { mutableStateOf(0L) }
+    val buzz = androidx.compose.ui.platform.LocalHapticFeedback.current
     LaunchedEffect(state) {
         scene.state = state
         if (state == "wait") { delay(biteAt - System.currentTimeMillis()); if (state == "wait") state = "bite" }
-        if (state == "bite") { delay(longArrayOf(0, 650, 900, 1200)[s.tool("rod")]); if (state == "bite") { state = "done"; msg = w(ru, "Сорвалась. Бывает. Закиньте снова.", "It got away. It happens. Cast again.") } }
+        if (state == "bite") {
+            // the bite is said and felt, not only drawn, and held long enough for a thumb (#40): 0.65 s was mostly missed
+            msg = w(ru, "Клюёт! Подсекайте!", "A bite! Strike!")
+            buzz.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+            delay(longArrayOf(1300, 1300, 1600, 2000)[s.tool("rod").coerceIn(0, 3)])
+            if (state == "bite") { state = "done"; msg = w(ru, "Сорвалась. Бывает. Закиньте снова.", "It got away. It happens. Cast again.") }
+        }
     }
     Text(if (big) w(ru, "Рыбалка с набережной", "Fishing from the embankment") else w(ru, "Рыбалка у пруда", "Fishing by the pond"), style = T.Title)
     PixelView(scene, Modifier.padding(vertical = 8.dp))
@@ -649,7 +660,7 @@ private fun Board(c: AppContainer) {
 }
 
 @Composable
-private fun LetterView(c: AppContainer, key: String) {
+private fun LetterView(c: AppContainer, key: String, close: () -> Unit = {}) {
     val ru = ru()
     val s = c.state ?: return
     if (key.startsWith("harvest:")) {
@@ -658,6 +669,17 @@ private fun LetterView(c: AppContainer, key: String) {
         Text(c.content.name(b[1])(ru) + ": +" + b[2], style = T.Body, modifier = Modifier.padding(top = 6.dp))
         if (b[3] == "true") Text(w(ru, "И горсть семян на развод.", "And a handful of seed to sow again."), style = T.Small)
         if (b[4] == "true") Text(w(ru, "Первый урожай этого сорта — в альбом!", "The first harvest of this variety — into the album!"), style = T.Small.copy(color = C.green))
+        // a crop that grows back stays in its pot; say so and let the pot be freed for something else (#70)
+        val bed = b.getOrNull(5)?.toLongOrNull()?.let { id -> s.beds.firstOrNull { it.id == id } }
+        val v = bed?.let { c.content.variety[it.variety] }
+        if (bed != null && v != null && v.place != Place.VERGE) {
+            val left = (v.days - bed.grown).toInt().coerceAtLeast(1)
+            Text(w(ru, "Растение остаётся в горшке и отрастёт снова – новый урожай через ~%d дн.", "It grows back in the same pot: another harvest in ~%d days.").format(left), style = T.Small, modifier = Modifier.padding(top = 8.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PixelButton(w(ru, "Пусть растёт", "Let it grow"), close, Modifier.weight(1f), Kind.LAMP)
+                PixelButton(w(ru, "Освободить горшок", "Free the pot"), { c.game.dig(s, bed.id); c.changed(); close() }, Modifier.weight(1f), Kind.GHOST)
+            }
+        }
         return
     }
     val n = c.game.note(key) ?: return

@@ -81,8 +81,11 @@ fun YardScreen(open: (Sheet) -> Unit) {
     val ru = ru()
     val s = c.state ?: return
     val now = c.now()
-    val home = c.atHome()
-    LaunchedEffect(ver) { if (home && c.game.tendHome(s, now) > 0) c.changed() }
+    // watched, not read once (#69, #72): the first fix often comes a few seconds after the yard is open
+    val at by c.here.collectAsState()
+    val acc by c.hereAcc.collectAsState()
+    val home = remember(at, acc, ver) { c.atHome(at) }
+    LaunchedEffect(ver, home) { if (home && c.game.tendHome(s, now) > 0) c.changed() }
     var part by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
     val ripeHome = s.beds.count { c.content.variety[it.variety]?.place != Place.VERGE && c.game.ripe(it) }
     val canCook = c.game.known(s).count { r -> c.game.canFulfil(s, r.needs) }
@@ -93,7 +96,10 @@ fun YardScreen(open: (Sheet) -> Unit) {
             w(ru, "Хозяйство", "Household"),
         ), part, Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) { part = it }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 8.dp)) {
-            if (!home) Text(w(ru, "Вы не дома: готовить, собирать яйца и сеять в горшки можно только во дворе.", "You're not home: cooking, collecting eggs and potting up happen only in the courtyard."),
+            if (!home && at == null) Text(w(ru, "Ищем, где вы… Дома можно будет готовить, собирать яйца и сеять в горшки.", "Finding where you are… At home you can cook, collect eggs and pot up."),
+                style = T.Small.copy(color = C.ink), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+                    .background(C.lamp, app.greenstreet.ui.components.ChipShape).padding(horizontal = 10.dp, vertical = 6.dp))
+            else if (!home) Text(w(ru, "Вы не дома: готовить, собирать яйца и сеять в горшки можно только во дворе.", "You're not home: cooking, collecting eggs and potting up happen only in the courtyard."),
                 style = T.Small.copy(color = C.ink), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
                     .background(C.lamp, app.greenstreet.ui.components.ChipShape).padding(horizontal = 10.dp, vertical = 6.dp))
             when (part) {
@@ -162,7 +168,11 @@ private fun YardPart(c: app.greenstreet.AppContainer, ver: Int, ru: Boolean, hom
                         Text(v.name(ru), style = T.Body, maxLines = 1)
                         Text(bedState(c, b, now, ru), style = T.Small.copy(color = if (ripe) C.green else C.muted), maxLines = 1)
                     }
-                    if (ripe) PixelButton(w(ru, "Собрать", "Pick"), { c.game.harvest(s, now, b.id); c.changed() }, kind = Kind.LAMP, enabled = home)
+                    if (ripe) PixelButton(w(ru, "Собрать", "Pick"), {
+                        val h = c.game.harvest(s, now, b.id); c.changed()
+                        // a pot that grows back asks whether to keep it (#70)
+                        if (h != null && s.beds.any { it.id == b.id }) open(Sheet.Letter("harvest:${h.variety}:${h.n}:${h.seedBack}:${h.first}:${b.id}"))
+                    }, kind = Kind.LAMP, enabled = home)
                 }
             }
             val sowable = s.seeds.keys.mapNotNull { c.content.variety[it] }.filter { it.place == place && c.game.canSow(s, now, it) }
@@ -440,6 +450,8 @@ private fun Letters(c: app.greenstreet.AppContainer, ru: Boolean, open: (Sheet) 
             }
         }
         if (!all && mail.size > shown.size) PixelButton(w(ru, "Показать все (%d)", "Show all (%d)").format(mail.size), { all = true }, Modifier.fillMaxWidth().padding(top = 8.dp), Kind.GHOST)
+        // what was opened can be folded back (#20)
+        else if (all && mail.size > maxOf(unread, 6)) PixelButton(w(ru, "Свернуть", "Show fewer"), { all = false }, Modifier.fillMaxWidth().padding(top = 8.dp), Kind.GHOST)
     }
 }
 

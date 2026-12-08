@@ -330,6 +330,7 @@ fun MapScreen(open: (Sheet) -> Unit) {
                 Text(label, style = T.Small.copy(color = C.muted), modifier = Modifier.offset(x = lx.dp, y = ly.dp)
                     .pixelBox(C.paper2.copy(alpha = .8f), bevel = null, lip = null).padding(horizontal = 7.dp, vertical = 3.dp), maxLines = 1)
             }
+            val today = c.now().day
             for ((id, place) in order) {
                 if (mapLoading) break
                 val p = c.content.person[id] ?: continue
@@ -340,15 +341,17 @@ fun MapScreen(open: (Sheet) -> Unit) {
                 val opened = s.bonds[id]?.isOpen == true
                 val awake = st != Whereabouts.ASLEEP
                 val asks = opened && awake && c.game.request(s, id) != null
-                val label = if (!opened) "?" else p.name(ru).substringBefore(' ') + (if (asks) " !" else "") + if (!awake) " zz" else ""
+                // talked to today: a tick and a paler tag, so the ones still to catch stand out (#65)
+                val seen = opened && s.bonds[id]?.visited == today
+                val label = if (!opened) "?" else p.name(ru).substringBefore(' ') + (if (asks) " !" else if (seen) " ✓" else "") + if (!awake) " zz" else ""
                 val lw = label.length * 8.6f + 10f
                 val bw = boxW.value
                 val lx = (bw * (sx / vw) - lw / 2).coerceIn(2f, bw - lw - 2f)
                 val ly = bw * (sy / vw) - 46f
                 if (placed.any { r -> lx < r[0] + r[2] && lx + lw > r[0] && ly < r[1] + 20f && ly + 20f > r[1] }) continue
                 placed += floatArrayOf(lx, ly, lw)
-                Text(label, style = T.Small.copy(color = if (asks) C.light else if (opened && awake) C.ink else C.muted),
-                    modifier = Modifier.offset(x = lx.dp, y = ly.dp).pixelBox(if (asks) C.red else if (opened && awake) C.light else C.paper2, bevel = null, lip = null)
+                Text(label, style = T.Small.copy(color = if (asks) C.light else if (opened && awake && !seen) C.ink else C.muted),
+                    modifier = Modifier.offset(x = lx.dp, y = ly.dp).pixelBox(if (asks) C.red else if (opened && awake && !seen) C.light else C.paper2, bevel = null, lip = null)
                         .padding(horizontal = 5.dp, vertical = 1.dp), maxLines = 1)
             }
             if (!mapLoading) Column(Modifier.align(Alignment.TopStart).padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -381,6 +384,15 @@ fun MapScreen(open: (Sheet) -> Unit) {
         val near = s.beds.filter { c.content.variety[it.variety]?.place == Place.VERGE && Geo(it.lat, it.lon).metres(me) <= c.game.reach(s) }
         var questOpen by remember { mutableStateOf(false) }
         var digAsk by remember { mutableStateOf(false) }
+        var fillAsk by remember { mutableStateOf(false) }
+        if (fillAsk) androidx.compose.material3.AlertDialog(
+            onDismissRequest = { fillAsk = false },
+            title = { Text(w(ru, "Засыпать этот пруд?", "Fill in this pond?"), style = T.Heading) },
+            text = { Text(w(ru, "Пруд исчезнет, и на его месте снова будет земля. Новый можно будет выкопать в другом месте – хоть совсем рядом.",
+                "The pond goes and the ground comes back. You can dig a new one somewhere else, even close by."), style = T.Body) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { c.here.value?.let { c.fillPond(it) }; fillAsk = false }) { Text(w(ru, "Засыпать", "Fill in"), style = T.Body.copy(color = C.red)) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { fillAsk = false }) { Text(w(ru, "Отмена", "Cancel"), style = T.Body) } },
+        )
         if (digAsk) androidx.compose.material3.AlertDialog(
             onDismissRequest = { digAsk = false },
             title = { Text(w(ru, "Выкопать пруд здесь?", "Dig a pond here?"), style = T.Heading) },
@@ -472,6 +484,7 @@ fun MapScreen(open: (Sheet) -> Unit) {
                 val ownPond = c.byOwnPond(me)
                 if (t.nearWater(mx, my, 6) || ownPond) app.greenstreet.ui.components.ActionChip(w(ru, "Удочка", "Fish"), { open(Sheet.Fish(ownPond || isBigWater(t, mx, my) || t.byBigPond(mx, my))) }, "walk")
                 // no water close by: a pond can be dug where you stand, like home at the start
+                if (ownPond) app.greenstreet.ui.components.ActionChip(w(ru, "Засыпать пруд", "Fill in the pond"), { fillAsk = true }, "walk")
                 if (!t.nearWater(mx, my, 30) && !ownPond && c.pondBlock(c.here.value) == null) app.greenstreet.ui.components.ActionChip(w(ru, "Выкопать пруд", "Dig a pond"), { digAsk = true }, "walk")
                 if (c.near("mikhalych", me)) app.greenstreet.ui.components.ActionChip(w(ru, "Хозтовары", "Hardware"), { open(Sheet.Shop) }, "tools")
                 if (c.near("zina", me)) app.greenstreet.ui.components.ActionChip(if (now.saturday) w(ru, "Ярмарка", "The fair") else w(ru, "Семена", "Seeds"), { open(Sheet.Market) }, if (now.saturday) "fair" else "market")

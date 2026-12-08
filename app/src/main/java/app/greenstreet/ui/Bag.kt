@@ -113,7 +113,7 @@ fun BagScreen() {
                         val who = c.content.person[id]?.name?.invoke(ru) ?: id
                         Text(app.greenstreet.domain.Lost.things[k](ru).replaceFirstChar { it.uppercase() } + " — " + w(ru, "отдать: ", "give to ") + who, style = T.Body, modifier = Modifier.padding(top = 4.dp))
                     }
-                    Text(w(ru, "Загляните к соседу на страницу: там будет кнопка «Отдать находку».", "Open the neighbour's page: there'll be a \"Give back\" button."), style = T.Small, modifier = Modifier.padding(top = 6.dp))
+                    Text(w(ru, "Дойдите до соседа и поговорите с ним – там будет кнопка «Отдать находку».", "Walk up to the neighbour and talk to them: there'll be a \"Give back\" button."), style = T.Small, modifier = Modifier.padding(top = 6.dp))
                 }
             }
             if (keys.isEmpty() && lost.isEmpty()) Text(when (tab) {

@@ -6,6 +6,26 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [0.16.1] - 2026-12-08
+
+### Added
+- **Fill in a pond (#63):** by your own pond, «Fill in the pond» takes it away, so one dug in the wrong place can be dug again where it's needed.
+- **Neighbours you've talked to are marked (#65):** a walking neighbour seen today carries a tick and a paler tag on the map.
+- **A pot that grows back asks (#70):** after picking green onions, «Let it grow» or «Free the pot».
+- **Letters fold back (#20):** «Show all» now has «Show fewer».
+
+### Fixed
+- **«Not home» at home (#72, #69, #30):** the yard follows the location as it comes, instead of the one it had when opened; the windowsill and the balcony are home wherever home was moved; indoors the home circle is wider.
+- **Fish bite (#40):** a bite says «A bite! Strike!», buzzes, and waits 1.3–2 s instead of 0.65 s.
+- **Giving back a find (#27):** the hint says to walk up to the neighbour and talk to them.
+
+<!-- tg
+Дома больше не пишет «вы не дома»: двор ждёт, пока найдётся место, а подоконник и балкон всегда дома
+Рыба ловится: поклёвку видно, слышно в руке, и на подсечку есть почти две секунды
+Пруд, выкопанный не там, можно засыпать; соседи, с которыми уже поговорили, на карте с галочкой
+Лук на подоконнике после сбора спрашивает, оставить его или освободить горшок
+-->
+
 ## [0.16.0] - 2026-12-04
 
 ### Added
