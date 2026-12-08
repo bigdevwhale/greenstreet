@@ -58,6 +58,51 @@ const val MAX_PONDS = 2
 const val WEAK_GPS = 40f
 
 /** The places the player marked out of reach (#41), as map points. */
+/** Shops and amenities within this many metres of home make a town; fewer than [SPARSE_PLACES] – the country. */
+internal const val NEAR_M = 600.0
+internal const val SPARSE_PLACES = 8
+
+private fun isPlace(p: Spot) = p.kind.startsWith("shop=") || p.kind.startsWith("amenity=")
+
+/** Far from town: few shops and amenities around home, so the neighbours live in the houses near it instead. */
+internal fun sparse(d: District, hx: Float, hy: Float): Boolean =
+    d.places.count { isPlace(it) && Math.hypot((it.x - hx).toDouble(), (it.y - hy).toDouble()) * d.mpp <= NEAR_M } < SPARSE_PLACES
+
+/**
+ * Houses near home for [n] neighbours of a country map: buildings 40–[NEAR_M] m from home, nearest first,
+ * each at least 35 m from the others and from places already taken, the keeper at the door on the nearest way.
+ */
+internal fun countryHomes(d: District, ter: Terrain?, hx: Float, hy: Float, n: Int, others: Collection<Spot>, shut: List<Spot>): List<Spot> {
+    fun m(ax: Float, ay: Float, bx: Float, by: Float) = Math.hypot((ax - bx).toDouble(), (ay - by).toDouble()) * d.mpp
+    val out = ArrayList<Spot>()
+    val centres = d.buildings.mapNotNull { b ->
+        val r = b.poly.rings.firstOrNull() ?: return@mapNotNull null
+        if (r.size < 6) return@mapNotNull null
+        var sx = 0f; var sy = 0f; var k = 0; var i = 0
+        while (i + 1 < r.size) { sx += r[i]; sy += r[i + 1]; k++; i += 2 }
+        Spot(sx / k, sy / k, "building=" + b.kind, b.name)
+    }.filter { m(it.x, it.y, hx, hy) in 40.0..NEAR_M && d.closed.none { p -> inside(p, it.x, it.y) } }
+        .sortedBy { m(it.x, it.y, hx, hy) }
+    for (c in centres) {
+        if (out.size >= n) break
+        val at = ter?.nearestOpen(c.x.toInt(), c.y.toInt(), 40)?.let { Spot(it[0].toFloat(), it[1].toFloat(), c.kind, c.name) } ?: c
+        if ((out + others + shut).any { m(it.x, it.y, at.x, at.y) < 35 }) continue
+        out += at
+    }
+    return out
+}
+
+private fun inside(p: app.greenstreet.data.Poly, x: Float, y: Float): Boolean {
+    val r = p.rings.firstOrNull() ?: return false
+    var c = false; var j = r.size - 2; var i = 0
+    while (i + 1 < r.size) {
+        val xi = r[i]; val yi = r[i + 1]; val xj = r[j]; val yj = r[j + 1]
+        if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c
+        j = i; i += 2
+    }
+    return c
+}
+
 internal fun shutSpots(d: District, flags: Collection<String>): List<Spot> = flags.filter { it.startsWith("shut:") }.mapNotNull { f ->
     f.removePrefix("shut:").split(',').takeIf { it.size == 2 }?.let { (a, b) -> a.toDoubleOrNull()?.let { la -> b.toDoubleOrNull()?.let { lo -> Spot(d.x(lo), d.y(la), "", "") } } }
 }
@@ -180,9 +225,14 @@ class AppContainer(context: Context) {
         fun isShut(p: Spot) = shut.any { Math.hypot((it.x - p.x).toDouble(), (it.y - p.y).toDouble()) * d.mpp < 25 }
         taken += d.places.filter(::isShut)
         val town = content.people.filter { !it.yard }.map { it.id }.toSet()
+        // far from town the nearest bakery may be kilometres away: there only places near home count,
+        // and whoever has none moves into a house nearby, so there is someone to walk to
+        val country = sparse(d, hx, hy)
+        fun near(p: Spot) = !country || Math.hypot((p.x - hx).toDouble(), (p.y - hy).toDouble()) * d.mpp <= NEAR_M + 60
         s?.places?.forEach { (id, k) ->
             if (id !in town) return@forEach
             val at = Spot(d.x(k.lon), d.y(k.lat), k.kind, k.name)
+            if (!near(at)) return@forEach
             places[id] = at
             // the shop it stands for (or outside of) is no one else's
             d.places.filter { it.kind == k.kind && it.name == k.name && it !in taken }
@@ -196,12 +246,17 @@ class AppContainer(context: Context) {
             s?.places?.put(id, Kept(d.lat(out.y), d.lon(out.x), out.kind, out.name)); fresh = true
         }
         for (p in content.people.filter { !it.yard && it.id !in places }) {
-            val match = d.places.filter { s -> p.osm.any { (k, v) -> s.kind == "$k=$v" } && s !in taken }.minByOrNull(::dist)
+            val match = d.places.filter { s -> p.osm.any { (k, v) -> s.kind == "$k=$v" } && s !in taken && near(s) }.minByOrNull(::dist)
             if (match != null) { settle(p.id, match); taken += match }
         }
         for (p in content.people.filter { !it.yard && it.id !in places }) {
-            val any = d.places.filter { it !in taken && (it.kind.startsWith("shop=") || it.kind.startsWith("amenity=")) }.minByOrNull(::dist)
+            val any = d.places.filter { it !in taken && isPlace(it) && near(it) }.minByOrNull(::dist)
             if (any != null) { settle(p.id, any); taken += any }
+        }
+        val homeless = content.people.filter { !it.yard && it.id !in places }
+        if (homeless.isNotEmpty()) {
+            val houses = countryHomes(d, ter, hx, hy, homeless.size, places.values, shut)
+            homeless.zip(houses).forEach { (p, h) -> places[p.id] = h; s?.places?.put(p.id, Kept(d.lat(h.y), d.lon(h.x), h.kind, h.name)); fresh = true }
         }
         if (fresh && s != null) store.save(s)
         pools.clear(); legs.clear()

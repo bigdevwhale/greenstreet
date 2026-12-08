@@ -6,6 +6,16 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [0.17.0] - 2026-12-08
+
+### Added
+- **Neighbours for the countryside:** with fewer than eight shops and amenities within 600 m of home, the neighbours keep only places near home; whoever has none moves into a house nearby (40–600 m, spaced apart), so there is someone to walk to. Neighbours already settled kilometres away move closer too.
+
+<!-- tg
+Зелёная улица 0.17.0
+Вдали от города соседи больше не живут за километры: если магазинов рядом мало, они поселяются в домах вокруг вашего.
+-->
+
 ## [0.16.1] - 2026-12-08
 
 ### Added
