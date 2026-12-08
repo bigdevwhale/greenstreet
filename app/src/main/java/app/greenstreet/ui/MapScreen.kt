@@ -222,7 +222,7 @@ fun MapScreen(open: (Sheet) -> Unit) {
                             val finger = 24.dp.toPx() / k
                             movingNow?.let { id ->
                                 if (c.movePlace(id, ax, ay)) { c.moving.value = null; moveMsg = w(ru, "Готово: место передвинуто.", "Done: the place has moved.") }
-                                else moveMsg = w(ru, "Сюда нельзя: не дальше %d м от исходного места и рядом с тротуаром или дорожкой.", "Not there: within %d m of where it was, and by a pavement or path.").format(app.greenstreet.MOVE_M.toInt())
+                                else moveMsg = w(ru, "Сюда нельзя: не дальше %d м от исходного места и рядом с тротуаром или дорожкой.", "Not there: within %d m of where it was, and by a pavement or path.").format(c.moveLimit().toInt())
                                 return@detectTapGestures
                             }
                             val bed = s.beds.filter { c.content.variety[it.variety]?.place == Place.VERGE }.minByOrNull { Math.hypot(d.x(it.lon) - ax.toDouble(), d.y(it.lat) - ay.toDouble()) }
@@ -285,7 +285,7 @@ fun MapScreen(open: (Sheet) -> Unit) {
                 // the ring a moved place must stay in
                 moving?.let { id -> c.origin(id) }?.let { o ->
                     val ox = d.x(o.lon) - cx; val oy = d.y(o.lat) - cy
-                    val rr = (app.greenstreet.MOVE_M / d.mpp).toFloat()
+                    val rr = (c.moveLimit() / d.mpp).toFloat()
                     val n = (rr * 7).toInt()
                     // dashes, dark with a light core, so they show on lawns and roofs alike
                     for (q in 0 until n) if ((q / 6) % 3 != 2) {
@@ -364,7 +364,7 @@ fun MapScreen(open: (Sheet) -> Unit) {
                 val whoName = who?.let { if (s.bonds[id]?.isOpen == true) it.name(ru) else it.role(ru) } ?: ""
                 Panel(Modifier.align(Alignment.TopCenter).padding(start = 56.dp, end = 8.dp, top = 8.dp).fillMaxWidth(), fill = C.light) {
                     Text(w(ru, "Нажмите на карте, куда передвинуть место: ", "Tap the map where the place should go: ") + whoName +
-                        w(ru, ". Не дальше %d м — в пределах кольца.", ". Within %d m — inside the ring.").format(app.greenstreet.MOVE_M.toInt()), style = T.Small.copy(color = C.ink))
+                        w(ru, ". Не дальше %d м – в пределах кольца.", ". Within %d m – inside the ring.").format(c.moveLimit().toInt()), style = T.Small.copy(color = C.ink))
                     moveMsg?.let { Text(it, style = T.Small.copy(color = C.red)) }
                     PixelButton(w(ru, "Отмена", "Cancel"), { c.moving.value = null }, kind = Kind.GHOST)
                 }

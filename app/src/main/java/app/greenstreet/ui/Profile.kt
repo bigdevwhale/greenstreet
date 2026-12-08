@@ -179,7 +179,7 @@ private fun WhereRow(c: AppContainer, p: Person, ru: Boolean, st: Whereabouts, c
 private fun MoveRow(c: AppContainer, p: Person, ru: Boolean, go: (Sheet) -> Unit) {
     if (p.yard || c.places[p.id] == null) return
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Text(w(ru, "Не подойти к месту? Его можно передвинуть до %d м.", "Can't get to the place? It can be moved up to %d m.").format(app.greenstreet.MOVE_M.toInt()),
+        Text(w(ru, "Не подойти к месту? Его можно передвинуть до %d м.", "Can't get to the place? It can be moved up to %d m.").format(c.moveLimit().toInt()),
             style = T.Small, modifier = Modifier.weight(1f))
         PixelButton(w(ru, "Передвинуть", "Move it"), {
             c.moving.value = p.id

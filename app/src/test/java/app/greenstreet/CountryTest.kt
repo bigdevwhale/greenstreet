@@ -40,4 +40,23 @@ class CountryTest {
         }
         for (a in homes) for (b in homes) if (a !== b) assertTrue(Math.hypot((a.x - b.x).toDouble(), (a.y - b.y).toDouble()) * d.mpp >= 35)
     }
+
+    /** Five neighbours of a lane village stand along all of it, not in the five houses next door (#74). */
+    @Test
+    fun housesSpreadOverTheVillage() {
+        val d = village(emptyList())
+        val homes = countryHomes(d, null, 500f, 500f, 5, emptyList(), emptyList())
+        val xs = homes.map { it.x }
+        assertTrue("span ${(xs.max() - xs.min()) * d.mpp} m", (xs.max() - xs.min()) * d.mpp > 500)
+        assertTrue("both sides of home", xs.any { it < 500f } && xs.any { it > 500f })
+    }
+
+    /** «Another place» in the country goes where the village is empty (#74). */
+    @Test
+    fun anotherPlaceGoesWhereItIsEmpty() {
+        val d = village(emptyList())
+        val crowd = (0 until 4).map { Spot(560f + it * 30f, 520f, "", "") }
+        val gap = countryGap(d, null, 500f, 500f, crowd, emptyList())!!
+        assertTrue("x ${gap.x}", gap.x < 450f)
+    }
 }

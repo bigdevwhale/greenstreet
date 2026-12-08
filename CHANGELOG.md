@@ -6,6 +6,19 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [0.18.0] - 2026-12-08
+
+### Fixed
+- **Country neighbours spread over the village (#74):** they no longer take the houses nearest home, all in one corner: each goes to a house spread over the village (up to 600 m) on a spiral around home. Neighbours already crowded in a corner move once; places moved by hand stay.
+- **«Another place» in the country (#74):** picks a free house where the village is empty, so the neighbour doesn't vanish and nobody new turns up in the corner.
+- **Moving a place by hand in the country (#74):** up to 1 km from where the map put it (150 m in town, as before), and a place moved far stays where it was put.
+
+<!-- tg
+В деревне соседи больше не живут кучкой в одном углу: домики расставляются по всему посёлку
+«Другое место» в деревне переносит соседа в свободный дом там, где пусто, – он больше не пропадает
+Вручную в деревне место соседа можно передвинуть до 1 км
+-->
+
 ## [0.17.0] - 2026-12-08
 
 ### Added
