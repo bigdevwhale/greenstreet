@@ -148,6 +148,7 @@ fun Profile(c: AppContainer, id: String, go: (Sheet) -> Unit, close: () -> Unit)
         }
         else -> {
             val tastes = s.bonds[id]?.known.orEmpty()
+            var picked by remember(id) { mutableStateOf<String?>(null) }
             Text(w(ru, "Узнаёте, когда дарите: по ответу видно, что по душе.", "You learn by giving: the answer shows what they like."), style = T.Small, modifier = Modifier.padding(top = 10.dp))
             // everything tried, even what left them cold, so nothing is given twice by mistake (#50)
             for ((kind, title) in listOf("love" to w(ru, "очень любит", "loves"), "like" to w(ru, "радуется", "glad of"), "plain" to w(ru, "всё равно", "doesn't mind"), "dislike" to w(ru, "не любит", "doesn't like"))) {
@@ -155,7 +156,20 @@ fun Profile(c: AppContainer, id: String, go: (Sheet) -> Unit, close: () -> Unit)
                 if (keys.isEmpty()) continue
                 Text(title, style = T.Eyebrow, modifier = Modifier.padding(top = 8.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp)) {
-                    keys.forEach { k -> ItemSlot(app.greenstreet.ui.art.ItemIcons.of(c.content, k), null, false, mark = when (kind) { "love" -> "♥♥"; "like" -> "♥"; "plain" -> "–"; else -> "✗" }) {} }
+                    // each thing signed, so it needn't be guessed from the picture; a tap says where to get it again (#77)
+                    keys.forEach { k ->
+                        Column(Modifier.width(62.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            ItemSlot(app.greenstreet.ui.art.ItemIcons.of(c.content, k), null, picked == k, mark = when (kind) { "love" -> "♥♥"; "like" -> "♥"; "plain" -> "–"; else -> "✗" }) {
+                                picked = if (picked == k) null else k
+                            }
+                            Text(c.content.name(k)(ru), style = T.Small, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                modifier = Modifier.padding(top = 2.dp))
+                        }
+                    }
+                }
+                picked?.takeIf { it in keys }?.let { k ->
+                    Text(c.content.name(k)(ru) + ": " + app.greenstreet.domain.Sources.hint(c.game, s, c.now(), app.greenstreet.data.Need(k, 1))(ru),
+                        style = T.Small.copy(color = C.green), modifier = Modifier.padding(top = 6.dp))
                 }
             }
             if (tastes.isEmpty()) Text(w(ru, "Пока ничего не известно.", "Nothing known yet."), style = T.Body, modifier = Modifier.padding(top = 8.dp))

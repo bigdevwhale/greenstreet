@@ -30,6 +30,8 @@ object DemoSeed {
             s.bond(id).points = listOf(25, 48, 14, 30, 60, 52, 40, 9, 20)[listOf("prokhor", "agafya", "kuzmich", "zina", "semyonych", "nina", "asya", "mila", "sych").indexOf(id)]
         }
         listOf("radish_breakfast", "rye_winter", "calendula_orange", "chamomile_pharmacy", "onion_sets", "dill_umbrella").forEach { k -> if (c.content.variety[k] != null) s.seeds[k] = 3 }
+        s.album += listOf("radish_breakfast", "dill_umbrella")  // grown before: the bag ticks their seeds (#76)
+        s.bond("semyonych").known.putAll(mapOf("rowan" to "love", "honey_fungus" to "like", "roach" to "plain"))  // signed tastes (#77)
         listOf("egg" to 4, "rowan" to 3, "roach" to 2, "honey_fungus" to 3, "bread_rye" to 1).forEach { (k, n) -> s.bag[k] = n }
         // a few beds on the verges near home, at different stages
         val t = c.terrain

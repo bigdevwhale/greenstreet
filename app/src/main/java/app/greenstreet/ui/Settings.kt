@@ -90,17 +90,62 @@ fun SettingsView() {
             val acc by c.hereAcc.collectAsState()
             val scope = rememberCoroutineScope()
             var moving by remember { mutableStateOf(false) }
+            var failed by remember { mutableStateOf(false) }
+            fun relocate(to: app.greenstreet.domain.Geo) {
+                if (moving) return
+                moving = true; failed = false
+                scope.launch {
+                    runCatching { c.moveHome(to) }.onFailure { android.util.Log.w("GreenStreet", "move home", it); failed = true }
+                    moving = false
+                }
+            }
             val off = here?.let { h -> s.home?.metres(h)?.toInt() }
             Text(when {
                 here == null -> w(ru, "Ищу, где вы: включите геолокацию.", "Finding where you are: turn location on.")
                 acc > app.greenstreet.WEAK_GPS -> w(ru, "Слабый сигнал GPS (±%d м): дом встанет не туда. Подойдите к окну и подождите немного.", "Weak GPS signal (±%d m): home would land in the wrong place. Go to a window and wait a little.").format(acc.toInt())
                 off != null && off <= 40 -> w(ru, "Вы дома.", "You're home.")
+                off != null && off > 2000 -> w(ru, "Дом в %s км от вас. Уехали надолго – на дачу, в отпуск, на новую квартиру? Двор можно перенести сюда: альбом, дружба с соседями и гроши поедут с вами, а прежний дом останется в списке ниже, чтобы вернуться.",
+                    "Home is %s km away. Away for a while – the dacha, a holiday, a new flat? The yard can move here: the album, friendships and groats go with you, and the old home stays on the list below to come back to.").format("%.1f".format(off / 1000.0).replace('.', if (ru) ',' else '.'))
                 off != null -> w(ru, "Дом в %d м от вас. Если вы сейчас дома, а игра думает иначе, перенесите его сюда: соседи, грядки и прогресс останутся.", "Home is %d m away. If you're home now and the game thinks otherwise, move it here: neighbours, beds and progress stay.").format(off)
                 else -> ""
             }, style = T.Small)
-            if (here != null && acc <= app.greenstreet.WEAK_GPS && (off ?: 0) > 40) PixelButton(if (moving) w(ru, "Переношу…", "Moving…") else w(ru, "Я дома – перенести дом сюда", "I'm home – move home here"), {
-                if (!moving) { moving = true; scope.launch { runCatching { c.moveHome(here!!) }; moving = false } }
+            if (here != null && acc <= app.greenstreet.WEAK_GPS && (off ?: 0) > 40) PixelButton(if (moving) w(ru, "Переношу…", "Moving…")
+                else if ((off ?: 0) > 2000) w(ru, "Перенести двор сюда", "Move the yard here") else w(ru, "Я дома – перенести дом сюда", "I'm home – move home here"), {
+                relocate(here!!)
             }, Modifier.fillMaxWidth())
+
+            if (failed) Text(w(ru, "Не получилось скачать карту нового места. Проверьте интернет и попробуйте ещё раз.", "Couldn't download the map of the new place. Check the internet and try again."), style = T.Small.copy(color = C.red))
+            if (moving) Text(w(ru, "Скачиваю карту района…", "Downloading the district map…"), style = T.Small)
+
+            // The places lived in before (#35, #7): back to one of them, with all the progress.
+            val homes = c.homes()
+            if (homes.isNotEmpty()) {
+                Text(w(ru, "прежние места", "places before"), style = T.Eyebrow, modifier = Modifier.padding(top = 6.dp))
+                val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMMM", if (ru) java.util.Locale("ru") else java.util.Locale.ENGLISH)
+                homes.forEach { (g, day) ->
+                    val far = here?.let { g.metres(it) }
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Text((if (far != null) (if (far < 1000) w(ru, "%d м отсюда", "%d m from here").format(far.toInt())
+                            else w(ru, "%s км отсюда", "%s km from here").format("%.0f".format(far / 1000))) else "") +
+                            w(ru, " · уехали ", " · left on ") + java.time.LocalDate.ofEpochDay(day).format(fmt), style = T.Small, modifier = Modifier.weight(1f))
+                        PixelButton(w(ru, "Вернуться", "Go back"), {
+                            relocate(g)
+                        }, kind = Kind.GHOST)
+                    }
+                }
+                Text(w(ru, "Если вы передвигали соседей на карте, после возвращения они снова будут там, где их поставила карта. Грядки у дороги ждут, где их посадили: уезжая надолго, поставьте игру на паузу.",
+                    "Neighbours you moved on the map are back where the map put them after a return. Verge beds wait where they were sown: going away for long, pause the game."), style = T.Small)
+            }
+
+            // How far the neighbours may live (#14, #34): nearer home means shorter walks.
+            Text(w(ru, "соседи", "neighbours"), style = T.Eyebrow, modifier = Modifier.padding(top = 6.dp))
+            Text(w(ru, "Как далеко от дома живут соседи. Ближе – короче прогулки; дружба и просьбы останутся.", "How far from home the neighbours live. Nearer means shorter walks; friendships and requests stay."), style = T.Small)
+            val spread = c.spread()
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for ((k, label) in listOf("near" to w(ru, "До 300 м", "Within 300 m"), "mid" to w(ru, "До 500 м", "Within 500 m"), null to w(ru, "По всему району", "All over the district"))) {
+                    PixelButton(label, { c.setSpread(k) }, kind = if (spread == k) Kind.PRIMARY else Kind.GHOST)
+                }
+            }
 
             // The look of the courtyard (#43, #53): as the map shows, or one picked.
             Text(w(ru, "двор", "courtyard"), style = T.Eyebrow, modifier = Modifier.padding(top = 6.dp))

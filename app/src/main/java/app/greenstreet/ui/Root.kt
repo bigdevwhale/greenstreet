@@ -632,6 +632,9 @@ private fun Market(c: AppContainer) {
                     Text(c.content.name(k)(ru), style = T.Body)
                     if (just) Text(w(ru, "Куплено: %d. Теперь у вас %d.", "Bought %d. You now have %d.").format(bought!!.second, have), style = T.Small.copy(color = C.green))
                     else if (have > 0) Text(w(ru, "Уже есть: %d", "Already have: %d").format(have), style = T.Small)
+                    // which seeds would bring a new plant into the album (#76)
+                    if (c.content.variety[k] != null) Text(if (k in s.album) w(ru, "✓ есть в альбоме", "✓ in the album") else w(ru, "новое для альбома", "new for the album"),
+                        style = T.Small.copy(color = if (k in s.album) C.muted else C.green))
                 }
                 PixelButton(money(price, ru), {
                     if (c.game.buy(s, now, k)) { bought = k to (if (just) bought!!.second else 0) + 1; c.changed() }
@@ -654,6 +657,10 @@ private fun Board(c: AppContainer) {
             Text(n.text(ru), style = T.Hand)
             Text(w(ru, "Нужно: ", "Needs: ") + n.needs.joinToString { "${c.content.name(it.key)(ru).lowercase()} ×${it.qty}" }, style = T.Small)
             Text(w(ru, "Взамен: ", "In return: ") + rewards(c, n.rewards, ru), style = T.Small)
+            // Notices are taken down after a while: each says until when, so none goes missing unannounced (#75).
+            val until = java.time.LocalDate.ofEpochDay(pin.day + app.greenstreet.domain.Game.BOARD_DAYS)
+            val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMMM", if (ru) java.util.Locale("ru") else java.util.Locale.ENGLISH)
+            Text(w(ru, "Висит до ", "Up until ") + until.format(fmt), style = T.Small.copy(color = C.ink.copy(alpha = 0.6f)))
             PixelButton(w(ru, "Отнести", "Take it over"), { c.game.answerNotice(s, pin.key); c.changed() }, Modifier.padding(top = 6.dp), enabled = c.game.canFulfil(s, n.needs))
         }
     }

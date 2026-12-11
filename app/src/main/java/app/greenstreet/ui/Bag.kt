@@ -51,7 +51,7 @@ private val SLOT = 62.dp
 
 /** One wooden inventory slot: the icon, a count in the corner, a highlight when picked. */
 @Composable
-fun ItemSlot(icon: app.greenstreet.ui.art.Buf?, count: Int?, picked: Boolean, dim: Boolean = false, mark: String? = null, onClick: () -> Unit) {
+fun ItemSlot(icon: app.greenstreet.ui.art.Buf?, count: Int?, picked: Boolean, dim: Boolean = false, mark: String? = null, grown: Boolean = false, onClick: () -> Unit) {
     Box(Modifier.size(SLOT).slot(gold = picked).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         if (icon != null) BufImage(icon, Modifier.size(44.dp).then(if (dim) Modifier.background(Color.Transparent) else Modifier), 44.dp / icon.w)
         else Text("?", style = T.Title.copy(color = C.faint))
@@ -62,6 +62,9 @@ fun ItemSlot(icon: app.greenstreet.ui.art.Buf?, count: Int?, picked: Boolean, di
                 .background(C.paper, app.greenstreet.ui.components.ChipShape).border(1.dp, C.faint, app.greenstreet.ui.components.ChipShape)
                 .padding(horizontal = 4.dp))
         if (mark != null) Text(mark, style = T.Small.copy(color = C.red), modifier = Modifier.align(Alignment.TopEnd).padding(end = 5.dp, top = 2.dp))
+        // seeds of a plant already in the album: a green tick, so there's no hunting for what's been grown (#76)
+        if (grown) Text("✓", style = T.Small.copy(color = C.paper), modifier = Modifier.align(Alignment.TopStart).padding(start = 3.dp, top = 3.dp)
+            .background(C.green, app.greenstreet.ui.components.ChipShape).padding(horizontal = 4.dp))
     }
 }
 
@@ -120,6 +123,7 @@ fun BagScreen() {
                 0 -> w(ru, "Семян нет. Их дают соседи и семенной ряд на рынке.", "No seeds. Neighbours and the market seed stall give them.")
                 else -> w(ru, "Пусто. Пока.", "Empty. For now.")
             }, style = T.Body.copy(color = C.muted))
+            if (tab == 0 && keys.any { it.first in s.album }) Text(w(ru, "✓ – уже выращивали, есть в альбоме", "✓ – grown before, it's in the album"), style = T.Small, modifier = Modifier.padding(bottom = 4.dp))
             if (tab == 2) Text(w(ru, "Записано %d из %d", "%d of %d recorded").format(s.album.size, keys.size), style = T.Small, modifier = Modifier.padding(bottom = 8.dp))
             if (tab == 3) Text(w(ru, "Получено %d из %d", "%d of %d earned").format(s.ribbons.size, keys.size), style = T.Small, modifier = Modifier.padding(bottom = 8.dp))
             // seeds in groups with a heading each (#39); the other tabs as one grid
@@ -132,7 +136,7 @@ fun BagScreen() {
                     val known = when (tab) { 2 -> k in s.album; 3 -> k in s.ribbons; else -> true }
                     val icon = when (tab) { 0 -> ItemIcons.packet(c.content, k); 3 -> ribbonIcon(c, k); else -> if (known) ItemIcons.of(c.content, k) else null }
                     val dim = tab == 3 && !known
-                    ItemSlot(icon, n, picked == k, dim) { picked = if (picked == k) null else k }
+                    ItemSlot(icon, n, picked == k, dim, grown = tab == 0 && k in s.album) { picked = if (picked == k) null else k }
                 }
             }
             }

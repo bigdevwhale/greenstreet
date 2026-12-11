@@ -41,6 +41,15 @@ class CountryTest {
         for (a in homes) for (b in homes) if (a !== b) assertTrue(Math.hypot((a.x - b.x).toDouble(), (a.y - b.y).toDouble()) * d.mpp >= 35)
     }
 
+    /** Asked to live near (#14, #34), the neighbours' houses stay within the chosen radius. */
+    @Test
+    fun housesStayWithinTheChosenRadius() {
+        val d = village(emptyList())
+        val homes = countryHomes(d, null, 500f, 500f, 6, emptyList(), emptyList(), 300.0)
+        assertTrue("${homes.size} houses", homes.isNotEmpty())
+        for (h in homes) assertTrue(Math.hypot((h.x - 500.0), (h.y - 500.0)) * d.mpp <= 300.0)
+    }
+
     /** Five neighbours of a lane village stand along all of it, not in the five houses next door (#74). */
     @Test
     fun housesSpreadOverTheVillage() {

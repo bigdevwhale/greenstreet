@@ -6,6 +6,27 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [0.19.0] - 2026-12-11
+
+### Added
+- **How far the neighbours live (#14, #34):** a setting – within 300 m, within 500 m or all over the district. Neighbours further off move nearer home; friendships and requests stay.
+- **Moving the yard (#35, #7):** more than 2 km from home, settings offer to move the yard where you stand; the album, friendships and groats go along, and the old home stays on a list of places to come back to (up to 4). A failed map download now says so.
+- **Tastes are signed (#77):** each thing a neighbour likes has its name under the picture, and a tap says where to get it.
+- **Seeds of plants already grown are ticked (#76)** in the bag and when sowing; the seed stall says «in the album» or «new for the album».
+
+### Fixed
+- **Notices no longer vanish unannounced (#75):** each says until when it hangs on the board.
+- **A strolling neighbour waits for you (#33):** they stop at 100 m (was 80) and don't walk off while the GPS is quiet with the screen off.
+- **A place out of reach can be moved up to 250 m (#54)**, was 150.
+- **A finished errand leaves the map panel (#18)** until tomorrow's.
+
+<!-- tg
+Соседей можно поселить ближе: в настройках – до 300 м, до 500 м или по всему району
+Двор можно перенести на дачу или в отпуск с сохранением прогресса и потом вернуться
+Во вкусах соседей подписи и подсказка, где достать, а семена уже выращенных растений отмечены ✓
+Объявления на доске показывают, до какого числа висят, гуляющий сосед ждёт вас со 100 м
+-->
+
 ## [0.18.0] - 2026-12-08
 
 ### Fixed

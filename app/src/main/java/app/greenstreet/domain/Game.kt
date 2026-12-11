@@ -383,7 +383,7 @@ class Game(val c: Content) {
         s.kmToday = 0.0
         s.counts.remove("finds_today"); s.counts.remove("tend_today")
         // the board: a new notice every third day
-        s.board.removeAll { now.day - it.day > 12 }
+        s.board.removeAll { now.day - it.day > BOARD_DAYS }
         if (now.day % 3 == 0L) {
             val open = c.board.filter { it.key !in s.boardDone && s.board.none { p -> p.key == it.key } && (it.months.isEmpty() || now.month in it.months) }
             if (open.isNotEmpty() && s.board.size < 4) s.board += Pinned(open[(now.day % open.size).toInt()].key, now.day)
@@ -853,6 +853,8 @@ class Game(val c: Content) {
         val PARTS = setOf("morning", "day", "evening", "night")
         /** Points needed for each heart: about a season of regular visits for 4, a year for 7, three for 10. */
         /** Metres between beds by the road. */
+        /** How many days a notice hangs on the board before it's taken down; each one says until when (#75). */
+        const val BOARD_DAYS = 12
         const val BED_GAP = 25.0
         /** At most this much of a fix's reported accuracy is added to the watering reach. */
         const val GPS_SLACK = 15.0

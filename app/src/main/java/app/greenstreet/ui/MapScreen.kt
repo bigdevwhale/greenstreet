@@ -410,8 +410,9 @@ fun MapScreen(open: (Sheet) -> Unit) {
             }
             // the opening task, or once those are done, today's errand
             val errand = app.greenstreet.domain.Quests.current(s) == null
-            (app.greenstreet.domain.Quests.current(s) ?: app.greenstreet.domain.Errands.today(c.game, s, now))?.let { q ->
-                val finished = errand && app.greenstreet.domain.Errands.done(s, now)
+            // once today's errand is done there's nothing left to do here: the panel goes until tomorrow's (#18)
+            (app.greenstreet.domain.Quests.current(s) ?: app.greenstreet.domain.Errands.today(c.game, s, now)?.takeUnless { app.greenstreet.domain.Errands.done(s, now) })?.let { q ->
+                val finished = false
                 Panel(Modifier.fillMaxWidth(), fill = if (finished) C.paper2 else C.light, onClick = { questOpen = !questOpen }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -530,7 +531,7 @@ fun SeedPacket(c: app.greenstreet.AppContainer, v: app.greenstreet.data.Variety,
     val sort = if (cut > 0) full.substring(cut + 1) else null
     val ell = androidx.compose.ui.text.style.TextOverflow.Ellipsis
     Column(Modifier.width(90.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        ItemSlot(app.greenstreet.ui.art.ItemIcons.packet(c.content, v.key), count, false, mark = mark, onClick = onClick)
+        ItemSlot(app.greenstreet.ui.art.ItemIcons.packet(c.content, v.key), count, false, mark = mark, grown = c.state?.album?.contains(v.key) == true, onClick = onClick)
         Text(crop, style = T.Small.copy(color = C.ink, lineHeight = 16.sp), textAlign = TextAlign.Center, maxLines = 2, overflow = ell, modifier = Modifier.padding(top = 2.dp))
         if (sort != null && variety) Text(sort, style = T.Small.copy(lineHeight = 16.sp), textAlign = TextAlign.Center, maxLines = 1, overflow = ell)
         if (sub != null) Text(sub, style = T.Small.copy(color = C.ink), maxLines = 1)

@@ -47,11 +47,15 @@ private const val REACH_PX = 12
 /** How much nearer, in map pixels (about 100 m), a fenced-off place must be to win over an open one. */
 private const val FENCE_PX = 60.0
 /** A strolling neighbour stops and waits once the player is this close, metres (GPS alone can be 30 m off)… */
-private const val WAIT_M = 80.0
+private const val WAIT_M = 100.0
 /** …and walks on only when the player is this far again, so a jumpy fix at the edge doesn't set them off. */
-private const val LEAVE_M = 120.0
-/** How far a neighbour's place may be moved from where the map first put it, metres. */
-const val MOVE_M = 150.0
+private const val LEAVE_M = 160.0
+/** How far a neighbour's place may be moved from where the map first put it, metres (#54: was 150). */
+const val MOVE_M = 250.0
+/** How far from home the neighbours may live, by the player's choice (#14, #34): metres, null for anywhere on the map. */
+val SPREADS: List<Pair<String?, Double?>> = listOf("near" to 300.0, "mid" to 500.0, null to null)
+/** The places the player lived before (#35, #7): kept to move back to, at most this many. */
+const val MAX_HOMES = 4
 /** …and in the country, where the houses are spread over a village and the player may want them elsewhere (#74). */
 const val MOVE_COUNTRY_M = 1000.0
 /** How many ponds the player may dig (#48). */
@@ -76,7 +80,7 @@ internal fun sparse(d: District, hx: Float, hy: Float): Boolean =
  * crowd the nearest corner – each at least 35 m from the others and from places already taken, the keeper at the
  * door on the nearest way.
  */
-internal fun countryHomes(d: District, ter: Terrain?, hx: Float, hy: Float, n: Int, others: Collection<Spot>, shut: List<Spot>): List<Spot> {
+internal fun countryHomes(d: District, ter: Terrain?, hx: Float, hy: Float, n: Int, others: Collection<Spot>, shut: List<Spot>, radius: Double = NEAR_M): List<Spot> {
     fun m(ax: Float, ay: Float, bx: Float, by: Float) = Math.hypot((ax - bx).toDouble(), (ay - by).toDouble()) * d.mpp
     val out = ArrayList<Spot>()
     val centres = d.buildings.mapNotNull { b ->
@@ -85,13 +89,13 @@ internal fun countryHomes(d: District, ter: Terrain?, hx: Float, hy: Float, n: I
         var sx = 0f; var sy = 0f; var k = 0; var i = 0
         while (i + 1 < r.size) { sx += r[i]; sy += r[i + 1]; k++; i += 2 }
         Spot(sx / k, sy / k, "building=" + b.kind, b.name)
-    }.filter { m(it.x, it.y, hx, hy) in 40.0..NEAR_M && d.closed.none { p -> inside(p, it.x, it.y) } }
+    }.filter { m(it.x, it.y, hx, hy) in 40.0..radius && d.closed.none { p -> inside(p, it.x, it.y) } }
         .sortedBy { m(it.x, it.y, hx, hy) }
     val left = centres.toMutableList()
     val golden = Math.PI * (3 - Math.sqrt(5.0))
     while (out.size < n && left.isNotEmpty()) {
         val k = out.size
-        val r = NEAR_M * .85 * Math.sqrt((k + .5) / n) / d.mpp
+        val r = radius * .85 * Math.sqrt((k + .5) / n) / d.mpp
         val tx = hx + (r * Math.cos(k * golden)).toFloat(); val ty = hy + (r * Math.sin(k * golden)).toFloat()
         var put: Spot? = null
         for (c in left.sortedBy { m(it.x, it.y, tx, ty) }) {
@@ -109,10 +113,10 @@ internal fun countryHomes(d: District, ter: Terrain?, hx: Float, hy: Float, n: I
  * «Another place» in the country (#74): the free house of the village farthest from everyone already placed,
  * so a moved neighbour goes where the village is empty, not back to the crowded corner.
  */
-internal fun countryGap(d: District, ter: Terrain?, hx: Float, hy: Float, others: Collection<Spot>, shut: List<Spot>, old: Spot? = null): Spot? {
+internal fun countryGap(d: District, ter: Terrain?, hx: Float, hy: Float, others: Collection<Spot>, shut: List<Spot>, old: Spot? = null, radius: Double = NEAR_M): Spot? {
     fun m(ax: Float, ay: Float, bx: Float, by: Float) = Math.hypot((ax - bx).toDouble(), (ay - by).toDouble()) * d.mpp
     val taken = others + listOfNotNull(old) + shut
-    return countryHomes(d, ter, hx, hy, 400, emptyList(), emptyList())
+    return countryHomes(d, ter, hx, hy, 400, emptyList(), emptyList(), radius)
         .filter { c -> taken.none { m(it.x, it.y, c.x, c.y) < 35 } }
         .maxByOrNull { c -> (others.minOfOrNull { m(it.x, it.y, c.x, c.y) } ?: 0.0) - .1 * m(c.x, c.y, hx, hy) }
 }
@@ -244,6 +248,25 @@ class AppContainer(context: Context) {
     /** How far a neighbour's place may be moved from where the map first put it. */
     fun moveLimit(): Double = if (country) MOVE_COUNTRY_M else MOVE_M
 
+    /** The player's choice of how far the neighbours may live (#14, #34): a key of [SPREADS], null for anywhere. */
+    fun spread(): String? = state?.flags?.firstOrNull { it.startsWith("spread.") }?.removePrefix("spread.")
+
+    /** How far from home a neighbour may live now: the player's choice, and in the country no further than the village. */
+    fun reach(): Double? {
+        val own = SPREADS.firstOrNull { it.first == spread() }?.second
+        return if (country) minOf(own ?: NEAR_M + 60, NEAR_M + 60) else own
+    }
+
+    /** Sets how far the neighbours may live and moves those further off nearer home; bonds and progress stay. */
+    fun setSpread(key: String?) {
+        val s = state ?: return
+        s.flags.removeAll { it.startsWith("spread.") }
+        if (key != null) s.flags += "spread.$key"
+        val d = district; val h = s.home
+        if (d != null && h != null) bind(d, h)
+        store.save(s); changed()
+    }
+
     private fun bind(d: District, home: Geo) {
         places.clear()
         val s = state
@@ -267,7 +290,9 @@ class AppContainer(context: Context) {
             s.flags += "spread1"
             s.places.entries.removeIf { (_, k) -> k.kind.startsWith("building=") && k.lat == k.olat && k.lon == k.olon }
         }
-        fun near(p: Spot) = !country || Math.hypot((p.x - hx).toDouble(), (p.y - hy).toDouble()) * d.mpp <= NEAR_M + 60
+        // how far they may live: the village in the country, or as near as the player asked (#14, #34)
+        val reach = reach()
+        fun near(p: Spot) = reach == null || Math.hypot((p.x - hx).toDouble(), (p.y - hy).toDouble()) * d.mpp <= reach
         s?.places?.forEach { (id, k) ->
             if (id !in town) return@forEach
             val at = Spot(d.x(k.lon), d.y(k.lat), k.kind, k.name)
@@ -295,7 +320,7 @@ class AppContainer(context: Context) {
         }
         val homeless = content.people.filter { !it.yard && it.id !in places }
         if (homeless.isNotEmpty()) {
-            val houses = countryHomes(d, ter, hx, hy, homeless.size, places.values, shut)
+            val houses = countryHomes(d, ter, hx, hy, homeless.size, places.values, shut, reach ?: NEAR_M)
             homeless.zip(houses).forEach { (p, h) -> places[p.id] = h; s?.places?.put(p.id, Kept(d.lat(h.y), d.lon(h.x), h.kind, h.name)); fresh = true }
         }
         if (fresh && s != null) store.save(s)
@@ -417,7 +442,9 @@ class AppContainer(context: Context) {
         val real = t.toLocalDate().toEpochDay() * 86400L + t.toLocalTime().toSecondOfDay()
         // the time they've stood waiting is taken off their walk, so they pick up where they stopped
         val last = seen[id]
-        val waiting = last != null && real > last && real - last < 120 && waits(id)
+        // one already waiting for the player keeps waiting through a longer gap between fixes (the screen off,
+        // a sparse GPS): otherwise the gap counted as walking and they were off just as the player came up (#33)
+        val waiting = last != null && real > last && (real - last < 120 || id in this.waiting && real - last < 900) && waits(id)
         if (waiting) held[id] = (held[id] ?: 0L) + (real - last!!)
         if (last == null || real > last) seen[id] = real
         val secs = real - (held[id] ?: 0L)
@@ -535,7 +562,7 @@ class AppContainer(context: Context) {
         val home = s.home?.let { Spot(d.x(it.lon), d.y(it.lat), "", "") }
         val others = places.filterKeys { it != id }.values
         // in the country there's no shop to go to: another house of the village, free and open (#74)
-        val next = if (country && home != null) countryGap(d, terrain, home.x, home.y, others, shutSpots(d, s.flags), old)
+        val next = if (country && home != null) countryGap(d, terrain, home.x, home.y, others, shutSpots(d, s.flags), old, reach() ?: NEAR_M)
             else placeInstead(d, terrain, content.person[id]?.osm.orEmpty(), old, home, shutSpots(d, s.flags), others)
         if (next != null) s.places[id] = Kept(d.lat(next.y), d.lon(next.x), next.kind, next.name)
         s.home?.let { bind(d, it) }
@@ -564,8 +591,23 @@ class AppContainer(context: Context) {
         val s = state ?: return
         val box = s.box
         val near = s.home?.let { it.metres(at) <= 500 } == true && box != null && at.lat in box[0]..box[2] && at.lon in box[1]..box[3]
-        if (near) { s.home = at; store.save(s); district?.let { bind(it, at) }; changed() } else setHome(at)
+        if (near) { s.home = at; store.save(s); district?.let { bind(it, at) }; changed(); return }
+        // a move to another place (a trip, the dacha, #35 #7): the old home goes on the list to come back to,
+        // and the one moved to comes off it; the game itself – album, friendships, groats – goes along
+        val old = s.home
+        val list = homes().filter { it.first.metres(at) > 500 && (old == null || it.first.metres(old) > 500) }.toMutableList()
+        if (old != null) list.add(0, old to now().day)
+        setHome(at)
+        s.flags.removeAll { it.startsWith("was:") }
+        list.take(MAX_HOMES).forEach { (g, day) -> s.flags += "was:%.6f,%.6f,%d".format(java.util.Locale.ROOT, g.lat, g.lon, day) }
+        store.save(s); changed()
     }
+
+    /** The places lived in before, newest first, with the day the player left each (#35, #7). */
+    fun homes(): List<Pair<Geo, Long>> = state?.flags.orEmpty().filter { it.startsWith("was:") }.mapNotNull { f ->
+        val p = f.removePrefix("was:").split(',')
+        if (p.size != 3) null else Geo(p[0].toDoubleOrNull() ?: return@mapNotNull null, p[1].toDoubleOrNull() ?: return@mapNotNull null) to (p[2].toLongOrNull() ?: 0L)
+    }.sortedByDescending { it.second }
 
     /** Takes a ready state (the demo) and a district box it was saved for. */
     fun adopt(s: GameState, box: DoubleArray) {
