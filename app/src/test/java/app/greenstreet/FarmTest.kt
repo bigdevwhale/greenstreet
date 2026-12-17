@@ -37,8 +37,10 @@ class FarmTest {
     fun plantFoodHelpsSlowCropsMore() {
         val slow = content.varieties.maxBy { it.days }
         val quick = content.varieties.minBy { it.days }
-        assertEquals(1, game.feedDays(quick))
-        assertTrue(game.feedDays(slow) > 1)
+        assertTrue(game.feedDays(quick) in 1..maxOf(1, quick.days / 2))
+        assertTrue(game.feedDays(slow) > 2)
+        // a usual crop gets two days at once (#78)
+        assertEquals(2, game.feedDays(content.variety.getValue("lettuce_redoak")))
     }
 
     @Test

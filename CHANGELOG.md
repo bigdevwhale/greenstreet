@@ -6,6 +6,29 @@ line "<!-- tg", then 2-4 short lines in Russian for users (what is new, what is 
 then close it like any HTML comment. The release notes carry it, and the chat bot posts those lines.
 -->
 
+## [0.20.0] - 2026-12-17
+
+### Added
+- **Fish into plant food (#78):** two fish of any kind make one plant food, and plant food is stronger: two days for a usual crop, an eighth of the time for a slow one (never over half).
+- **Seeds say how they crop (#83):** once, a few times (an annual) or again and again (a perennial). Annuals that grow back now give 3–4 harvests and free the spot; berries, mint and bulbs go on as before.
+
+### Changed
+- **Notices are easier to read:** more room between lines, «Needs» and «In return» on lines of their own, and each needed thing says whether it's in the bag.
+- **Beds can be worked from further off (#84):** the GPS's own error, 15–40 m, is added to the watering can's reach.
+
+### Fixed
+- **A notice comes down after its last day (#80)**, not a day later, and an expired one is never shown.
+- **Bought black tea answers «any tea» (#79).**
+- **A done errand stays on the map panel as one line (#82)**, so it no longer looks lost.
+- **Map tags show names, once (#81):** «Olga», not «doctor»; a neighbour out walking no longer has a second tag on their place.
+
+<!-- tg
+Рыбу можно пустить в подкормку для грядок, а сама подкормка стала сильнее
+В описании семян видно, сколько раз они дают урожай; однолетники отплодоносят 3–4 раза
+Объявления на доске читать легче, купленный чай подходит для «любого чая», просроченные объявления снимаются вовремя
+Грядку можно подкормить и собрать при неточном GPS, а на карте у соседей имена вместо профессий
+-->
+
 ## [0.19.0] - 2026-12-11
 
 ### Added

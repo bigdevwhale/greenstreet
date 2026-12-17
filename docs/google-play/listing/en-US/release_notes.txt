@@ -1,3 +1,4 @@
-The "Where is home?" page no longer hangs waiting for your location: it now uses Wi-Fi too and notices when location is switched on.
-With approximate location only, the game asks for precise location: otherwise home would land a kilometre off.
-If no position comes within 30 seconds, the game suggests what to check.
+Fish can go into plant food, and plant food is stronger.
+Seeds say how many harvests they give; annuals crop 3–4 times.
+Notices are easier to read, bought tea counts as any tea, and expired notices come down on time.
+Beds can be fed and picked with a shaky GPS, and map tags show neighbours by name.

@@ -179,6 +179,7 @@ private fun Detail(c: AppContainer, k: String, tab: Int, month: Int) {
                             Text(w(ru, "Лучше всего сеять (можно в любой месяц):", "Best sown in (any month will do):"), style = T.Small.copy(color = C.ink), modifier = Modifier.padding(top = 4.dp))
                             Months(v.sow, month)
                             Text(w(ru, "Созреет за %d дн. · где: %s", "Ripens in %d days · where: %s").format(v.days, place(v.place, ru)), style = T.Small, modifier = Modifier.padding(top = 4.dp))
+                            Text(harvests(c, v, ru), style = T.Small.copy(color = C.ink), modifier = Modifier.padding(top = 2.dp))
                             // spare seeds into plant food (#64)
                             val have = s.seeds[k] ?: 0
                             val per = app.greenstreet.domain.Game.SEEDS_PER_FEED
@@ -186,6 +187,15 @@ private fun Detail(c: AppContainer, k: String, tab: Int, month: Int) {
                                 c.game.compost(s, k); c.changed()
                             }, Modifier.padding(top = 6.dp), app.greenstreet.ui.components.Kind.GHOST)
                             else if (have > 0) Text(w(ru, "Из %d пакетиков Семёныч смешает подкормку.", "Semyonych mixes %d packets into plant food.").format(per), style = T.Small, modifier = Modifier.padding(top = 4.dp))
+                            val feed = c.game.stock(s, "feed")
+                            if (feed > 0) Text(w(ru, "Подкормки в запасе: %d. Подойдите к грядке, и она подрастёт.", "Plant food in store: %d. Walk up to a bed to use it.").format(feed), style = T.Small.copy(color = C.green), modifier = Modifier.padding(top = 4.dp))
+                        } else if (tab == 1 && c.content.good[k]?.kind == GoodKind.FISH) {
+                            Text(w(ru, "На ярмарке: ", "At the fair: ") + money(c.game.salePrice(s, c.now(), k), ru), style = T.Small.copy(color = C.green), modifier = Modifier.padding(top = 4.dp))
+                            // fish into plant food, as gardeners have always done (#78)
+                            val per = app.greenstreet.domain.Game.FISH_PER_FEED
+                            if ((s.bag[k] ?: 0) >= per) app.greenstreet.ui.components.PixelButton(w(ru, "В подкормку: %d → 1", "Into plant food: %d → 1").format(per), {
+                                c.game.compostFish(s, k); c.changed()
+                            }, Modifier.padding(top = 6.dp), app.greenstreet.ui.components.Kind.GHOST)
                             val feed = c.game.stock(s, "feed")
                             if (feed > 0) Text(w(ru, "Подкормки в запасе: %d. Подойдите к грядке, и она подрастёт.", "Plant food in store: %d. Walk up to a bed to use it.").format(feed), style = T.Small.copy(color = C.green), modifier = Modifier.padding(top = 4.dp))
                         } else Text(w(ru, "На ярмарке: ", "At the fair: ") + money(c.game.salePrice(c.state!!, c.now(), k), ru) + (if (c.game.demand(c.state!!, c.now()) == c.content.speciesOf(k)) w(ru, " ★ спрос недели", " ★ in demand") else ""), style = T.Small.copy(color = C.green), modifier = Modifier.padding(top = 4.dp))
@@ -253,4 +263,14 @@ private fun ribbonDrawn(k: String): app.greenstreet.ui.art.Buf {
     b.ball(8, 6, 2, app.greenstreet.ui.art.R.gold, null)
     for (j in 0 until 5) { b.p(5 - j / 2, 11 + j, r[2]); b.p(6 - j / 2, 11 + j, r[3]); b.p(10 + j / 2, 11 + j, r[2]); b.p(11 + j / 2, 11 + j, r[3]) }
     return b.up2()
+}
+
+/** How often a bed of [v] gives a harvest: once, a few times, or year after year (#83). */
+fun harvests(c: AppContainer, v: app.greenstreet.data.Variety, ru: Boolean): String {
+    val max = c.content.harvestsMax(v)
+    return when {
+        v.regrow <= 0 -> w(ru, "Урожай один раз, потом место свободно.", "One harvest, then the spot is free.")
+        max > 1 -> w(ru, "Однолетник: %d урожая, новый через ~%d дн.", "Annual: %d harvests, each ~%d days apart.").format(max, v.regrow)
+        else -> w(ru, "Многолетник: плодоносит снова и снова, через ~%d дн.", "Perennial: crops again and again, every ~%d days.").format(v.regrow)
+    }
 }

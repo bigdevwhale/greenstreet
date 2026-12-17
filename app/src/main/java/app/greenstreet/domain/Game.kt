@@ -76,7 +76,7 @@ data class Morning(
 )
 
 /** What a harvest gave. */
-data class Harvest(val variety: String, val n: Int, val seedBack: Boolean, val first: Boolean)
+data class Harvest(val variety: String, val n: Int, val seedBack: Boolean, val first: Boolean, val last: Boolean = false)
 
 /**
  * The rules. Pure: every function takes the [GameState] and changes it; nothing here touches Android, so the
@@ -309,10 +309,13 @@ class Game(val c: Content) {
         if (seedBack) s.add(s.seeds, v.key, 1)
         s.count("harvest"); s.count("harvest:${v.crop}"); if (b.wild) s.count("wild")
         s.counts["harvest_day"] = now.day.toInt()
-        if (v.regrow > 0 && !b.self) {
+        // an annual gives a few harvests and is done; a perennial keeps coming back (#83)
+        val max = c.harvestsMax(v)
+        val again = v.regrow > 0 && !b.self && (max == 0 || b.harvests + 1 < max)
+        if (again) {
             b.grown = (v.days - v.regrow).toDouble(); b.tended = v.tends; b.harvests++; b.wild = false; b.idle = 0
         } else s.beds.remove(b)
-        return Harvest(v.key, n, seedBack, first)
+        return Harvest(v.key, n, seedBack, first, last = v.regrow > 0 && !again)
     }
 
     fun dig(s: GameState, bedId: Long) { s.beds.removeAll { it.id == bedId } }
@@ -383,7 +386,8 @@ class Game(val c: Content) {
         s.kmToday = 0.0
         s.counts.remove("finds_today"); s.counts.remove("tend_today")
         // the board: a new notice every third day
-        s.board.removeAll { now.day - it.day > BOARD_DAYS }
+        // a notice hangs through its last day (Висит до …) and comes down that night (#80)
+        s.board.removeAll { now.day - it.day >= BOARD_DAYS }
         if (now.day % 3 == 0L) {
             val open = c.board.filter { it.key !in s.boardDone && s.board.none { p -> p.key == it.key } && (it.months.isEmpty() || now.month in it.months) }
             if (open.isNotEmpty() && s.board.size < 4) s.board += Pinned(open[(now.day % open.size).toInt()].key, now.day)
@@ -627,8 +631,8 @@ class Game(val c: Content) {
         return ""
     }
 
-    /** Days of growth one plant food gives [v]: a day, or a tenth of the way for a slow crop like garlic (#65). */
-    fun feedDays(v: Variety) = max(1, v.days / 10)
+    /** Days of growth one plant food gives [v]: two days, or an eighth of the way for a slow crop like garlic, never over half its time (#65, #78). */
+    fun feedDays(v: Variety) = max(1, min(max(2, v.days / 8), v.days / 2))
 
     /** Plant food on a bed: [feedDays] of growth at once. */
     fun feed(s: GameState, bedId: Long): Boolean {
@@ -645,6 +649,15 @@ class Game(val c: Content) {
     fun compost(s: GameState, key: String): Boolean {
         if ((s.seeds[key] ?: 0) < SEEDS_PER_FEED) return false
         s.add(s.seeds, key, -SEEDS_PER_FEED)
+        s.tools["stock.feed"] = stock(s, "feed") + 1
+        s.count("composted")
+        return true
+    }
+
+    /** Fish dug into plant food, as gardeners have always done (#78): [FISH_PER_FEED] of any fish make one. */
+    fun compostFish(s: GameState, key: String): Boolean {
+        if (c.good[key]?.kind != app.greenstreet.data.GoodKind.FISH || (s.bag[key] ?: 0) < FISH_PER_FEED) return false
+        s.add(s.bag, key, -FISH_PER_FEED)
         s.tools["stock.feed"] = stock(s, "feed") + 1
         s.count("composted")
         return true
@@ -862,6 +875,7 @@ class Game(val c: Content) {
         const val FAIR_FULL = 6
         /** Packets of seed that make one plant food. */
         const val SEEDS_PER_FEED = 3
+        const val FISH_PER_FEED = 2
         /** Finds a day on a short walk; a long day adds one for every kilometre past [FIND_CAP_KM], up to [FIND_CAP_MAX] (#42). */
         const val FIND_CAP = 6
         const val FIND_CAP_KM = 3.0

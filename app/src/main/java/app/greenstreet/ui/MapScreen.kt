@@ -320,7 +320,10 @@ fun MapScreen(open: (Sheet) -> Unit) {
                 val p = c.content.person[id] ?: continue
                 val sx = place.x - ccx; val sy = place.y - ccy
                 if (sx < 0 || sy < 10 || sx > vw || sy > vh) continue
-                val label = p.name(ru).substringBefore(' ')
+                // while the owner walks in sight, their own tag says who it is: no second one on the shut door (#81)
+                val out = walkers[id]
+                if (out != null) { val ox = out.x - ccx; val oy = out.y - ccy; if (ox >= 0 && oy >= 10 && ox <= vw && oy <= vh) continue }
+                val label = shortName(p.name(ru))
                 val lw = label.length * 8.6f + 10f
                 val bw = boxW.value
                 val lx = (bw * (sx / vw) - lw / 2).coerceIn(2f, bw - lw - 2f)
@@ -343,7 +346,7 @@ fun MapScreen(open: (Sheet) -> Unit) {
                 val asks = opened && awake && c.game.request(s, id) != null
                 // talked to today: a tick and a paler tag, so the ones still to catch stand out (#65)
                 val seen = opened && s.bonds[id]?.visited == today
-                val label = if (!opened) "?" else p.name(ru).substringBefore(' ') + (if (asks) " !" else if (seen) " ✓" else "") + if (!awake) " zz" else ""
+                val label = if (!opened) "?" else shortName(p.name(ru)) + (if (asks) " !" else if (seen) " ✓" else "") + if (!awake) " zz" else ""
                 val lw = label.length * 8.6f + 10f
                 val bw = boxW.value
                 val lx = (bw * (sx / vw) - lw / 2).coerceIn(2f, bw - lw - 2f)
@@ -381,7 +384,7 @@ fun MapScreen(open: (Sheet) -> Unit) {
                 Modifier.align(Alignment.BottomEnd).padding(8.dp), Kind.GHOST)
         }
         // what can be done right here: a compact block that never needs scrolling
-        val near = s.beds.filter { c.content.variety[it.variety]?.place == Place.VERGE && Geo(it.lat, it.lon).metres(me) <= c.game.reach(s) }
+        val near = s.beds.filter { c.content.variety[it.variety]?.place == Place.VERGE && c.nearBed(it, me) }
         var questOpen by remember { mutableStateOf(false) }
         var digAsk by remember { mutableStateOf(false) }
         var fillAsk by remember { mutableStateOf(false) }
@@ -410,10 +413,12 @@ fun MapScreen(open: (Sheet) -> Unit) {
             }
             // the opening task, or once those are done, today's errand
             val errand = app.greenstreet.domain.Quests.current(s) == null
-            // once today's errand is done there's nothing left to do here: the panel goes until tomorrow's (#18)
-            (app.greenstreet.domain.Quests.current(s) ?: app.greenstreet.domain.Errands.today(c.game, s, now)?.takeUnless { app.greenstreet.domain.Errands.done(s, now) })?.let { q ->
-                val finished = false
-                Panel(Modifier.fillMaxWidth(), fill = if (finished) C.paper2 else C.light, onClick = { questOpen = !questOpen }) {
+            // once done it folds to one line until tomorrow's (#18), but stays, so it never seems lost (#82)
+            (app.greenstreet.domain.Quests.current(s) ?: app.greenstreet.domain.Errands.today(c.game, s, now))?.let { q ->
+                val finished = errand && app.greenstreet.domain.Errands.done(s, now)
+                if (finished) Text(w(ru, "✓ На сегодня всё: «%s» сделано. Новое задание – завтра.", "✓ Done for today: «%s». A new errand comes tomorrow.").format(q.title(ru)),
+                    style = T.Small.copy(color = C.green), maxLines = 2)
+                else Panel(Modifier.fillMaxWidth(), fill = if (finished) C.paper2 else C.light, onClick = { questOpen = !questOpen }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text((if (errand) w(ru, "на сегодня · ", "for today · ") else w(ru, "задание · ", "task · ")) +

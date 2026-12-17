@@ -356,11 +356,11 @@ private fun SheetView(sheet: Sheet, go: (Sheet) -> Unit, close: () -> Unit) {
                                 c.hereAcc.collectAsState().value
                                 // pots on the sill and the balcony are at home wherever home was moved to after sowing (#72)
                                 val close2 = if (v.place == Place.SILL || v.place == Place.BALCONY) c.atHome(here)
-                                    else here != null && Geo(b.lat, b.lon).metres(here) <= c.game.reach(s)
+                                    else c.nearBed(b, here)
                                 FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     if (c.game.ripe(b)) PixelButton(w(ru, "Собрать", "Pick"), {
                                         val h = c.game.harvest(s, now, b.id); c.changed()
-                                        if (h != null) go(Sheet.Letter("harvest:${h.variety}:${h.n}:${h.seedBack}:${h.first}:${b.id}"))
+                                        if (h != null) go(Sheet.Letter("harvest:${h.variety}:${h.n}:${h.seedBack}:${h.first}:${b.id}:${h.last}"))
                                     }, kind = Kind.LAMP, enabled = close2)
                                     if (!c.game.ripe(b) && b.grown < v.days && c.game.stock(s, "feed") > 0)
                                         PixelButton(w(ru, "Подкормить (%d)", "Feed (%d)").format(c.game.stock(s, "feed")), { c.game.feed(s, b.id); c.changed() }, kind = Kind.PRIMARY, enabled = close2)
@@ -650,18 +650,37 @@ private fun Board(c: AppContainer) {
     c.version.collectAsState().value  // repaint after every change: the container itself never changes
     val s = c.state ?: return
     Text(w(ru, "Доска объявлений у парадной", "The notice board by the door"), style = T.Title)
-    if (s.board.isEmpty()) Text(w(ru, "Пока пусто. Новые объявления появляются раз в несколько дней.", "Empty for now. New notices go up every few days."), style = T.Body)
+    if (s.board.none { c.now().day <= it.day + app.greenstreet.domain.Game.BOARD_DAYS }) Text(w(ru, "Пока пусто. Новые объявления появляются раз в несколько дней.", "Empty for now. New notices go up every few days."), style = T.Body)
+    val today = c.now().day
     s.board.toList().forEach { pin ->
+        if (today > pin.day + app.greenstreet.domain.Game.BOARD_DAYS) return@forEach
         val n = c.content.board.firstOrNull { it.key == pin.key } ?: return@forEach
-        Panel(Modifier.fillMaxWidth().padding(top = 8.dp), fill = C.paper) {
-            Text(n.text(ru), style = T.Hand)
-            Text(w(ru, "Нужно: ", "Needs: ") + n.needs.joinToString { "${c.content.name(it.key)(ru).lowercase()} ×${it.qty}" }, style = T.Small)
-            Text(w(ru, "Взамен: ", "In return: ") + rewards(c, n.rewards, ru), style = T.Small)
+        // A notice reads like a note on paper: the words with room between the lines, then what it asks and gives,
+        // each on a line of its own with a label, and whether the bag already holds it.
+        val until = java.time.LocalDate.ofEpochDay(pin.day + app.greenstreet.domain.Game.BOARD_DAYS)
+        val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMMM", if (ru) java.util.Locale("ru") else java.util.Locale.ENGLISH)
+        val can = c.game.canFulfil(s, n.needs)
+        Panel(Modifier.fillMaxWidth().padding(top = 10.dp), fill = C.paper) {
             // Notices are taken down after a while: each says until when, so none goes missing unannounced (#75).
-            val until = java.time.LocalDate.ofEpochDay(pin.day + app.greenstreet.domain.Game.BOARD_DAYS)
-            val fmt = java.time.format.DateTimeFormatter.ofPattern("d MMMM", if (ru) java.util.Locale("ru") else java.util.Locale.ENGLISH)
-            Text(w(ru, "Висит до ", "Up until ") + until.format(fmt), style = T.Small.copy(color = C.ink.copy(alpha = 0.6f)))
-            PixelButton(w(ru, "Отнести", "Take it over"), { c.game.answerNotice(s, pin.key); c.changed() }, Modifier.padding(top = 6.dp), enabled = c.game.canFulfil(s, n.needs))
+            Text(w(ru, "до ", "until ") + until.format(fmt), style = T.Small.copy(color = C.muted), modifier = Modifier.align(Alignment.End))
+            Text(n.text(ru), style = T.Hand.copy(lineHeight = 28.sp), modifier = Modifier.padding(top = 2.dp))
+            Box(Modifier.fillMaxWidth().padding(vertical = 10.dp).height(2.dp).background(C.muted.copy(alpha = 0.25f)))
+            Row(verticalAlignment = Alignment.Top) {
+                Text(w(ru, "Нужно", "Needs"), style = T.Small, modifier = Modifier.width(86.dp).padding(top = 2.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    n.needs.forEach { need ->
+                        val have = c.game.canFulfil(s, listOf(need))
+                        Text("${c.content.name(need.key)(ru).replaceFirstChar { it.uppercase() }} ×${need.qty}", style = T.Body.copy(lineHeight = 24.sp))
+                        Text(if (have) w(ru, "✓ есть в сумке", "✓ in your bag") else w(ru, "пока нет в сумке", "not in your bag yet"),
+                            style = T.Small.copy(color = if (have) C.green else C.muted))
+                    }
+                }
+            }
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.Top) {
+                Text(w(ru, "Взамен", "In return"), style = T.Small, modifier = Modifier.width(86.dp).padding(top = 2.dp))
+                Text(rewards(c, n.rewards, ru), style = T.Body.copy(color = C.green, lineHeight = 24.sp), modifier = Modifier.weight(1f))
+            }
+            PixelButton(w(ru, "Отнести", "Take it over"), { c.game.answerNotice(s, pin.key); c.changed() }, Modifier.fillMaxWidth().padding(top = 12.dp), enabled = can)
         }
     }
 }
@@ -676,6 +695,7 @@ private fun LetterView(c: AppContainer, key: String, close: () -> Unit = {}) {
         Text(c.content.name(b[1])(ru) + ": +" + b[2], style = T.Body, modifier = Modifier.padding(top = 6.dp))
         if (b[3] == "true") Text(w(ru, "И горсть семян на развод.", "And a handful of seed to sow again."), style = T.Small)
         if (b[4] == "true") Text(w(ru, "Первый урожай этого сорта — в альбом!", "The first harvest of this variety — into the album!"), style = T.Small.copy(color = C.green))
+        if (b.getOrNull(6) == "true") Text(w(ru, "Это был последний урожай: однолетник своё отдал, место свободно.", "That was the last harvest: the annual is spent and the spot is free."), style = T.Small, modifier = Modifier.padding(top = 4.dp))
         // a crop that grows back stays in its pot; say so and let the pot be freed for something else (#70)
         val bed = b.getOrNull(5)?.toLongOrNull()?.let { id -> s.beds.firstOrNull { it.id == id } }
         val v = bed?.let { c.content.variety[it.variety] }

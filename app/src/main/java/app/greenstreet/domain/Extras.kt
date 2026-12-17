@@ -102,7 +102,7 @@ object Wares {
         Ware("tyre", true, 35, true, Tx("Клумба из шины", "A tyre flowerbed"), Tx("Покрашенная, как положено во дворе, с бархатцами.", "Painted, as every yard's should be, with marigolds.")),
         Ware("gnome", true, 50, true, Tx("Садовый гном", "A garden gnome"), Tx("Красный колпак. Пряник его сначала боится.", "A red cap. Pryanik is wary of him at first.")),
         Ware("barrel", true, 60, true, Tx("Бочка для дождевой воды", "A rain barrel"), Tx("У курятника, под водостоком.", "By the hen house, under the drainpipe.")),
-        Ware("feed", false, 12, false, Tx("Подкормка", "Plant food"), Tx("Грядка сразу подрастает: скороспелая на день, долгая – на десятую часть срока. Нужно подойти к ней. Ещё её можно сделать из лишних семян.", "A bed grows at once: a quick crop by a day, a slow one by a tenth of its time. Walk up to it first. Spare seeds make it too.")),
+        Ware("feed", false, 12, false, Tx("Подкормка", "Plant food"), Tx("Грядка сразу подрастает: скороспелая на два дня, долгая – на восьмую часть срока. Нужно подойти к ней. Ещё её можно сделать из лишних семян или рыбы.", "A bed grows at once: a quick crop by two days, a slow one by an eighth of its time. Walk up to it first. Spare seeds or fish make it too.")),
         Ware("hoe", false, 60, true, Tx("Мотыга", "A hoe"), Tx("Одичавшую грядку можно прополоть, и она снова как новая.", "Weed a bed gone wild and it's good as new.")),
         Ware("surprise", false, 8, false, Tx("Пакетик-сюрприз", "A mystery packet"), Tx("Семена без подписи. Что вырастет — узнаете, когда откроете.", "Unlabelled seeds. You'll know what when you open it.")),
     )

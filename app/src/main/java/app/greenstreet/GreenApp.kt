@@ -581,6 +581,12 @@ class AppContainer(context: Context) {
     }
 
     /** Home within 40 m, more while the GPS wanders indoors (#46, #69): walls put a fix 60–100 m off. */
+    /** Close enough to a bed to work it: the watering-can reach plus the GPS's own doubt, 15–40 m of it (#84). */
+    fun nearBed(b: app.greenstreet.domain.Bed, at: Geo? = here.value): Boolean {
+        val s = state ?: return false
+        return at != null && Geo(b.lat, b.lon).metres(at) <= game.reach(s) + hereAcc.value.coerceIn(15f, 40f)
+    }
+
     fun atHome(at: Geo? = here.value): Boolean { val h = state?.home ?: return false; return at != null && h.metres(at) <= 40 + hereAcc.value.coerceIn(0f, 80f) }
 
     /**

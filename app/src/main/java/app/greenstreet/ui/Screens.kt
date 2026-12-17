@@ -137,7 +137,7 @@ private fun YardPart(c: app.greenstreet.AppContainer, ver: Int, ru: Boolean, hom
                     app.greenstreet.ui.components.Avatar(portrait(c, p.id), 58.dp, dim = !home || !awake, mark = if (!awake) "z" else if (asks) "!" else null) {
                         if (home && awake) open(Sheet.Visit(p.id)) else open(Sheet.Place(p.id))
                     }
-                    Text(p.name(ru).substringBefore(' '), style = T.Small.copy(color = if (awake) C.ink else C.muted), maxLines = 1, modifier = Modifier.padding(top = 2.dp))
+                    Text(shortName(p.name(ru)), style = T.Small.copy(color = if (awake) C.ink else C.muted), maxLines = 1, modifier = Modifier.padding(top = 2.dp))
                 }
             }
         }
@@ -264,7 +264,7 @@ private fun HouseholdPart(c: app.greenstreet.AppContainer, ru: Boolean, open: (S
     }
     Section(w(ru, "Доска объявлений", "The notice board"), "board") {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(w(ru, "Объявлений: %d", "Notices: %d").format(s.board.size), style = T.Body, modifier = Modifier.weight(1f))
+            Text(w(ru, "Объявлений: %d", "Notices: %d").format(s.board.count { c.now().day <= it.day + app.greenstreet.domain.Game.BOARD_DAYS }), style = T.Body, modifier = Modifier.weight(1f))
             PixelButton(w(ru, "Посмотреть", "Read them"), { open(Sheet.Board) }, kind = Kind.GHOST)
         }
     }
@@ -566,7 +566,7 @@ fun portraitFace(c: app.greenstreet.AppContainer, id: String, size: Int): Buf? {
 
 /** A neighbour's name for a small card, without «тётя», «доктор» and the like: the others show only a name (#52). */
 fun shortName(full: String): String {
-    val titles = setOf("тётя", "тетя", "дядя", "доктор", "бабушка", "дедушка", "баба", "дед", "aunt", "auntie", "uncle", "dr", "doctor", "granny", "grandpa")
-    val words = full.split(' ').filter { it.isNotBlank() }
+    val titles = setOf("тётя", "тетя", "дядя", "доктор", "бабушка", "дедушка", "баба", "дед", "тренер", "кот", "aunt", "auntie", "uncle", "dr", "doctor", "coach", "granny", "grandpa")
+    val words = full.replace(Regex("\\(.*?\\)"), " ").split(' ').filter { it.isNotBlank() }
     return words.firstOrNull { it.lowercase().trimEnd('.') !in titles } ?: words.firstOrNull() ?: full
 }

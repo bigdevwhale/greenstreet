@@ -203,6 +203,12 @@ class Content(
         return have in g || speciesOf(have) in g
     }
 
+    /**
+     * How many harvests a bed of [v] gives in all: 1 for a crop that doesn't grow back, a few for an annual that
+     * grows back until it's spent, 0 (no end) for a perennial (#83).
+     */
+    fun harvestsMax(v: Variety): Int = if (v.regrow <= 0) 1 else ANNUALS[v.crop] ?: 0
+
     val groups: Map<String, Set<String>> by lazy {
         val fish = goods.filter { it.kind == GoodKind.FISH }.map { it.key }.toSet()
         val finds = goods.filter { it.kind == GoodKind.FIND }.map { it.key }.toSet()
@@ -214,7 +220,8 @@ class Content(
             "anyherb" to HERBS,
             "anyveg" to crops.keys.filter { it !in FLOWERS && it !in HERBS && it !in BERRIES && it !in NONFOOD }.toSet(),
             "anyjam" to products.filter { it.startsWith("jam_") }.toSet(),
-            "anytea" to products.filter { it.startsWith("tea_") }.toSet(),
+            // bought black tea counts as much as a home-made one (#79)
+            "anytea" to (products + goods.map { it.key }).filter { it.startsWith("tea_") }.toSet(),
             "anybread" to setOf("bread_rye", "bread_wheat", "kalach", "bubliki"),
             "anycloth" to setOf("linen_cloth", "cloth_blue", "cloth_red", "cloth_yellow"),
             "anyfind" to finds,
@@ -228,6 +235,12 @@ class Content(
          * fortnight. Waterings and regrowth are divided the same way.
          */
         const val PACE = 4
+
+        /** Annuals that grow back after a cut, and how many harvests each gives before it's spent (#83). */
+        val ANNUALS = mapOf(
+            "lettuce" to 3, "basil" to 3, "green_onion" to 3, "sweetpea" to 3, "parsley" to 4, "chamomile" to 4,
+            "calendula" to 4, "cornflower" to 4, "nasturtium" to 4, "marigold" to 4, "cosmos" to 4,
+        )
         fun paced(days: Int) = if (days <= 0) 0 else maxOf(1, (days + PACE - 1) / PACE)
 
         val FLOWERS = setOf("chamomile", "calendula", "cornflower", "nasturtium", "marigold", "sweetpea", "aster", "cosmos", "tulip", "daffodil", "crocus", "lavender", "hyacinth", "amaryllis")
